@@ -11,6 +11,8 @@
     klin index build [--rescan] [--prune] | status
     klin ls [--lora X] [--model X] [--seed N] [--since D] [--check]
     klin show <path fragment>
+    klin paths [--json] [--project NAME]
+    klin migrate <source> <target> [--apply]
 
 `ls` and `show` sit at the top level rather than under `index` because they are
 the interface to the corpus, not to the scanner. Somebody browsing what they
@@ -34,7 +36,7 @@ import sys
 import textwrap
 
 from . import conform, fetch, find, gen, index, ledger, manifest, net, policy, render
-from . import secrets
+from . import migrate, paths, secrets
 
 WRAP = 78
 
@@ -686,6 +688,127 @@ def cmd_secret_doctor(args, stream):
     return 1 if unresolved or not report["recommended"] else 0
 
 
+def _load_optional(args):
+    """The manifest if there is one. `paths` and `migrate` work without it."""
+    path = args.manifest or os.path.join(args.repo, manifest.DEFAULT_MANIFEST)
+    if not args.manifest and not os.path.isfile(path):
+        return {}, None
+    return manifest.load(path), path
+
+
+def _weights_cache(data):
+    """The model-weights cache, which is not the store's and keeps its own rule."""
+    if not os.environ.get(manifest.CACHE_ENV) and "cache_dir" not in data:
+        return None
+    source = manifest.CACHE_ENV if os.environ.get(manifest.CACHE_ENV) else "project"
+    try:
+        return manifest.cache_dir(data), source, None
+    except manifest.ManifestError as exc:
+        return None, source, str(exc)
+
+
+def cmd_paths(args, stream):
+    data, where = _load_optional(args)
+    config = paths.config_path()
+    name, entries = paths.resolve(data, project=args.project)
+    broken = [e for e in entries if e.error]
+    weights = _weights_cache(data)
+    if args.json:
+        report = {
+            "project": name,
+            "manifest": where,
+            "global": config,
+            "global_exists": os.path.isfile(config),
+            "paths": [e.as_dict() for e in entries],
+        }
+        if weights is not None:
+            report["weights_cache"] = {
+                "value": weights[0],
+                "layer": weights[1],
+                "error": weights[2],
+            }
+        _out(stream, json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True))
+        return 1 if broken else 0
+    _out(stream, "klin paths | project %s" % (name or "(none named)"))
+    _out(stream, "  global   %s%s" % (config, "" if os.path.isfile(config) else " (absent)"))
+    _out(stream, "  project  %s" % (where or "(no manifest)"))
+    _out(stream)
+    width = max(len(e.key) for e in entries)
+    for entry in entries:
+        shown = entry.value if entry.error is None else "UNRESOLVED"
+        if entry.fragment:
+            shown = "%s (fragment)" % shown
+        _out(stream, "%-*s  %-8s %s" % (width, entry.key, entry.layer, shown))
+        if entry.template != entry.value:
+            _out(stream, "%-*s           = %s" % (width, "", entry.template))
+        if entry.error:
+            _out(stream, "%-*s           %s" % (width, "", entry.error))
+    if weights is not None:
+        _out(stream)
+        _out(
+            stream,
+            "model weights (cache_dir, not the store): %s  [%s]"
+            % (weights[0] or "UNRESOLVED", weights[1]),
+        )
+        if weights[2]:
+            _out(stream, "  %s" % weights[2])
+    if broken:
+        _out(stream)
+        _out(stream, "%d path(s) do not resolve" % len(broken))
+        return 1
+    return 0
+
+
+def _size(n):
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return ("%d %s" if unit == "B" else "%.1f %s") % (n, unit)
+        n /= 1024.0
+
+
+def cmd_migrate(args, stream):
+    data, _ = _load_optional(args)
+    source = os.path.abspath(os.path.expanduser(args.source))
+    target = paths.expand(args.target, data, project=args.project)
+    steps = migrate.plan(source, target)
+    counts = {}
+    for step in steps:
+        counts.setdefault(step.action, [0, 0])
+        counts[step.action][0] += 1
+        counts[step.action][1] += step.size
+    _out(stream, "klin migrate | %s" % ("apply" if args.apply else "plan only, nothing changes"))
+    _out(stream, "  from  %s" % source)
+    _out(stream, "  to    %s" % target)
+    _out(stream)
+    for action in (migrate.Step.COPY, migrate.Step.THERE, migrate.Step.CONFLICT):
+        if action in counts:
+            n, size = counts[action]
+            _out(stream, "  %-14s %6d file(s)  %s" % (action, n, _size(size)))
+    conflicts = [s for s in steps if s.action == migrate.Step.CONFLICT]
+    for step in conflicts[:20]:
+        _out(stream, "  conflict: %s" % step.relative)
+    if len(conflicts) > 20:
+        _out(stream, "  ... and %d more" % (len(conflicts) - 20))
+    if args.verbose:
+        for step in steps:
+            if step.action == migrate.Step.COPY:
+                _out(stream, "  copy: %s" % step.relative)
+    _out(stream)
+    if not steps:
+        _out(stream, "the folder is empty; nothing to copy")
+        return 0
+    if conflicts:
+        _out(stream, "%d conflict(s): nothing will be copied until they are settled" % len(conflicts))
+        return 1
+    if not args.apply:
+        _out(stream, "nothing changed; run again with --apply to copy")
+        return 0
+    copied = migrate.apply(steps)
+    _out(stream, "copied %d file(s), each checked by sha256" % copied)
+    _out(stream, "the source is untouched: remove it by hand once no script names it")
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="klin", description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=".", help="project root (default: cwd)")
@@ -816,6 +939,22 @@ def build_parser():
     doctor = kinds.add_parser("doctor", help="what is holding the credentials")
     doctor.set_defaults(func=cmd_secret_doctor)
 
+
+    where = verbs.add_parser("paths", help="where the asset store's folders are, and why")
+    where.add_argument("--json", action="store_true")
+    where.add_argument("--project", default=None, help="the project's name, if the manifest has none")
+    where.set_defaults(func=cmd_paths)
+
+    moving = verbs.add_parser(
+        "migrate", help="copy a folder into the store; plans unless --apply, never deletes"
+    )
+    moving.add_argument("source", help="the folder to copy")
+    moving.add_argument("target", help="where it goes: a path or a template, e.g. {library}/kenney")
+    moving.add_argument("--apply", action="store_true", help="copy, instead of only planning")
+    moving.add_argument("--verbose", action="store_true", help="list every file to copy")
+    moving.add_argument("--project", default=None, help="the project's name, if the manifest has none")
+    moving.set_defaults(func=cmd_migrate)
+
     return parser
 
 
@@ -848,6 +987,8 @@ def main(argv=None, stream=None):
         gen.GenError,
         conform.ConformError,
         index.IndexingError,
+        paths.PathsError,
+        migrate.MigrateError,
     ) as exc:
         _out(stream, "klin: %s" % exc)
         return 2

@@ -721,6 +721,49 @@ mean klin holding the database credential, which trades away the property the
 database is there for. `research/2026-08-24_secrets-on-windows.md` has the
 reasoning and the alternatives that were weighed.
 
+## Paths and the store
+
+**Every folder of the asset store is a template, and `klin paths` prints where
+each one resolves and which layer set it.** The store itself, with its records,
+blobs and review screens, is being built in steps. Its design is Overdude's
+`docs/design/asset-desk.md`. This is the first step: the paths, and a safe way to
+copy old folders in.
+
+```
+klin paths                     # every path, its value, its template, its layer
+klin paths --json
+klin migrate D:\old_runs "{current_project}/runs/old"            # the plan only
+klin migrate D:\old_runs "{current_project}/runs/old" --apply    # copy it
+```
+
+Three layers set a path, and the later one wins:
+
+| Layer | Where | What belongs there |
+|---|---|---|
+| `klin` | klin's own defaults | a store under `%LOCALAPPDATA%\klin\store`, or `~/.local/share/klin/store` |
+| `global` | `%APPDATA%\klin\config.yaml`, or `~/.config/klin/config.yaml`; `KLIN_CONFIG` names another | this machine's disks, such as `root: D:/Assets` |
+| `project` | the `paths:` block of the klin manifest | a project's own folders, and an override where a project must |
+
+The built-in keys are `root`, `library`, `projects`, `current_project`,
+`assets`, `blobs`, `cache` and `catalogue`. A template names another key in
+braces, so `{current_project}/{assets}` composes two. `{project}` is the
+project's name: the manifest's `project`, else its `product_name` in lower case,
+and never the folder's name, because a worktree's folder is named for a session.
+`${VAR}` and `%VAR%` are environment variables, and one left unset is an error
+rather than a folder of that name. A layer may add keys of its own. A key that
+resolves to a relative path is a fragment, meant to be composed into another.
+
+The store's `cache` is not the model-weights cache. `cache_dir` and
+`KLIN_CACHE` keep their own rule, and `klin paths` prints that line apart.
+
+**`klin migrate` copies and never deletes.** It prints its plan and changes
+nothing unless given `--apply`. It then copies every file, checks each copy's
+sha256 against its source, and leaves the source where it was. A file already
+at the target with the same bytes is skipped, so a second run is safe. A file
+there with different bytes is a conflict, and one conflict stops the whole
+apply before anything is written. The store's own git does not exist yet, so a
+migrate commits nothing.
+
 ## Layout
 
 ```
@@ -730,6 +773,8 @@ klin/                    the Python package
   spdx.py                the licence register, for an identifier's own text
   render.py              the marked block inside a prose document
   manifest.py            the per-project manifest
+  paths.py               the store's folders as layered templates
+  migrate.py             copy a folder into the store, plan first
   secrets.py             credential lookup, references only in the manifest
   net.py                 streaming downloads and the four guards
   fetch/                 vendor adapters, discovered rather than listed
@@ -745,7 +790,7 @@ klin/                    the Python package
   index/                 what is on this machine, and what made it
     png.py               chunk framing, stdlib only
     comfy.py             the graph a ComfyUI output carries about itself
-  cli.py                 fetch | gen | conform | ledger | secret | index
+  cli.py                 fetch | gen | conform | ledger | secret | index | paths | migrate
 plugin/                  the Claude Code plugin: skill and command
 tests/
 .claude-plugin/          the marketplace, so a second plugin is a directory
