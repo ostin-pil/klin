@@ -625,8 +625,9 @@ def test_the_user_agent_is_honest_and_not_urllib():
 # The registry's promise: a vendor is a file.
 # --------------------------------------------------------------------------
 
-def test_both_vendors_are_discovered():
-    assert set(fetch.adapters()) == {"civitai", "hf"}
+def test_every_vendor_is_discovered():
+    """And `_itchio`, which three of them share, is not one."""
+    assert set(fetch.adapters()) == {"civitai", "hf", "itch", "kaykit", "quaternius"}
 
 
 def test_a_new_module_becomes_a_subcommand_with_no_other_edit(tmp_path, monkeypatch):

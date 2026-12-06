@@ -1,0 +1,370 @@
+"""The asset-pack providers: Quaternius, KayKit and itch.io, offline.
+
+Every page here is cut down from what the live sites served on 2026-12-06, so
+the parsing pinned is the parsing of those shapes. No test touches the network.
+"""
+
+import io
+from urllib.error import HTTPError
+
+import pytest
+
+import klin.fetch as fetch
+from klin import net
+from klin.fetch import FetchError, _itchio, kaykit
+from klin.find import FindError
+from klin.find import kaykit as kaykit_site
+from klin.find import quaternius as q
+
+
+# --------------------------------------------------------------------------
+# Quaternius
+# --------------------------------------------------------------------------
+
+Q_INDEX = """
+<a href="/packs/charactersfantasyraces.html" ><img class="gallery-img" src="/x.jpg" alt="" /></a>
+<div class="PackText">Characters - Fantasy Races   <!--TITLE -->
+<a href="/packs/ultimatenature.html" ><img class="gallery-img" src="/y.jpg" alt="" /></a>
+<div class="PackText">Ultimate Nature Pack <!--TITLE -->
+<a href="/packs/ultimatenature.html" ><img src="/y.jpg" /></a>
+<div class="PackText">Ultimate Nature Pack <!--TITLE -->
+"""
+
+Q_PAGE = """
+<title>Quaternius • {title}</title>
+<div class="infoitem"><img src="/assets/svg/models.svg" class="iconBig"> Models<div class="text-right">150</div></div>
+<div class="infoitem"><img src="/assets/svg/formats.svg" class="iconBig"> Formats
+    <div class="text-right tags">FBX</div>
+    <div class="text-right tags">Blend</div>
+    {gltf}
+</div>
+<div class="infoitem"><img src="/assets/svg/license.svg" class="iconBig"> License<div class="text-right"><a href="{licence_href}" target="_blank" >{licence}</a></div></div>
+<div class="indPackTitle">{title}  <div class="titleDate"><i class="far fa-calendar-check fa-fw" ></i>May 2026</div></div>
+{download}
+<script>
+        Itch.attachBuyButton(button, {{
+          user: "quaternius",
+          game: "{game}"
+        }});
+</script>
+"""
+
+DRIVE = """<button onclick="window.open('https://drive.google.com/drive/folders/1-Kl0L_Jg8awbh0S5T-z3zxh4mVlnxTpa?usp=sharing','_blank');">Download</button>"""
+
+
+def q_page(licence="CC0", licence_href="https://creativecommons.org/publicdomain/zero/1.0/",
+           game="", download=DRIVE, title="Ultimate Nature Pack", gltf=""):
+    return Q_PAGE.format(licence=licence, licence_href=licence_href, game=game,
+                         download=download, title=title, gltf=gltf)
+
+
+def test_quaternius_index_lists_each_pack_once_in_order():
+    assert q.parse_index(Q_INDEX) == [
+        ("charactersfantasyraces", "Characters - Fantasy Races"),
+        ("ultimatenature", "Ultimate Nature Pack"),
+    ]
+
+
+def test_an_old_pack_is_a_drive_folder_and_an_empty_itch_game_is_none():
+    facts = q.parse_page(q_page(), "ultimatenature")
+    assert facts["host"] == "drive"
+    assert facts["itch"] is None
+    assert facts["drive"].endswith("/1-Kl0L_Jg8awbh0S5T-z3zxh4mVlnxTpa")
+    assert facts["formats"] == ["FBX", "Blend"]
+    assert facts["released"] == "May 2026"
+    assert facts["title"] == "Ultimate Nature Pack"
+
+
+def test_a_new_pack_names_its_itch_page():
+    facts = q.parse_page(
+        q_page(game="downtown-city-megakit", download="", gltf='<div class="text-right tags">glTF</div>'),
+        "downtowncitymegakit",
+    )
+    assert facts["host"] == "itch"
+    assert facts["itch"] == "https://quaternius.itch.io/downtown-city-megakit"
+    assert facts["formats"] == ["FBX", "Blend", "glTF"]
+
+
+def test_cc0_is_mapped_only_when_it_links_the_cc0_deed():
+    assert q.licence_id(q.parse_page(q_page(), "x")) == ("CC0-1.0", True)
+    elsewhere = q.parse_page(q_page(licence_href="/license.html"), "x")
+    assert q.licence_id(elsewhere) == ("LicenseRef-quaternius-CC0", False)
+
+
+def test_qal_is_never_read_as_cc0():
+    facts = q.parse_page(q_page(licence="QAL", licence_href="/license.html"), "x")
+    assert facts["licence_url"] == "https://quaternius.com/license.html"
+    assert q.licence_id(facts) == ("LicenseRef-Quaternius-QAL", False)
+
+
+@pytest.mark.parametrize("target", [
+    "ultimatenature", "packs/ultimatenature.html",
+    "https://quaternius.com/packs/ultimatenature.html",
+])
+def test_quaternius_slugs_and_urls_both_name_a_pack(target):
+    assert q.slug_of(target) == "ultimatenature"
+
+
+def test_a_foreign_url_is_not_a_quaternius_pack():
+    with pytest.raises(FindError):
+        q.slug_of("https://example.com/packs/ultimatenature.html")
+
+
+# --------------------------------------------------------------------------
+# KayKit
+# --------------------------------------------------------------------------
+
+K_INDEX = """
+<a href='https://kaylousberg.com/game-assets/furniture-bits'>x</a>
+<a href='https://kaylousberg.com/game-assets/platformer'>y</a>
+<a href='https://kaylousberg.com/game-assets/furniture-bits'>x again</a>
+"""
+
+K_PAGE = """
+<title>Kay Lousberg &middot; Furniture Bits</title>
+<p><strong><a href="https://kaylousberg.itch.io/furniture-bits">Download the pack here</a></strong></p>
+<ul>
+<li>50+ Low poly optimized 3D models</li>
+<li><strong>Free for personal and commercial use</strong>, no attribution required. (CC0 Licensed)</li>
+</ul>
+"""
+
+K_LICENCE = """\tKayKit : Furniture Bits (1.0)
+\tLicense: (Creative Commons Zero, CC0)
+\thttp://creativecommons.org/publicdomain/zero/1.0/
+\tThis content is free to use in personal, educational and commercial projects.
+"""
+
+
+def test_kaykit_index_lists_each_pack_once():
+    assert kaykit_site.parse_index(K_INDEX) == ["furniture-bits", "platformer"]
+
+
+def test_kaykit_page_gives_its_itch_link_sentence_and_mirror():
+    facts = kaykit_site.parse_page(K_PAGE, "furniture-bits")
+    assert facts["title"] == "Furniture Bits"
+    assert facts["itch"] == "https://kaylousberg.itch.io/furniture-bits"
+    assert facts["licence_sentence"] == (
+        "Free for personal and commercial use, no attribution required. (CC0 Licensed)"
+    )
+    assert facts["repo"] == "KayKit-Furniture-Bits-1.0"
+
+
+def test_a_pack_not_on_github_has_no_mirror():
+    facts = kaykit_site.parse_page(K_PAGE, "platformer")
+    assert facts["repo"] is None and facts["github"] is None
+
+
+def test_kaykit_licence_file_maps_to_cc0_only_when_it_says_so():
+    assert kaykit.licence_from_file(K_LICENCE) == "CC0-1.0"
+    assert kaykit.licence_from_file("All rights reserved.") == "LicenseRef-KayKit"
+    assert kaykit.licence_from_file(K_LICENCE.replace("publicdomain/zero", "licenses/by")) == (
+        "LicenseRef-KayKit"
+    )
+
+
+# --------------------------------------------------------------------------
+# itch.io: the page, the price, the key
+# --------------------------------------------------------------------------
+
+ITCH_PAGE = """
+<div class="game_info_panel_widget"><table>
+<tr><td>Status</td><td>Released</td></tr>
+<tr><td>Asset license</td><td><a href="{href}">{text}</a></td></tr>
+</table></div>
+<div class="upload_list_widget">
+<div class="upload"><div class="info_column"><div class="upload_name"><strong title="Free" class="name">Free</strong> <span class="file_size"><span>33 MB</span></span></div></div></div>
+<div class="upload"><div class="info_column"><div class="upload_name"><strong title="Extra" class="name">Extra</strong> <span class="file_size"><span>53 MB</span></span></div><div class="min_price">if you pay <strong class="file_price">$9.99 USD</strong> or more</div></div></div>
+</div>
+"""
+
+
+def itch_page(href="https://itch.io/game-assets/assets-cc0",
+              text="Creative Commons Zero v1.0 Universal"):
+    return ITCH_PAGE.format(href=href, text=text)
+
+
+def test_the_page_lists_its_files_and_their_prices():
+    facts = _itchio.read_page(itch_page())
+    assert facts.uploads == [
+        {"name": "Free", "size": "33 MB", "min_price": None},
+        {"name": "Extra", "size": "53 MB", "min_price": "if you pay $9.99 USD or more"},
+    ]
+
+
+def test_the_cc0_slug_is_the_one_mapping():
+    facts = _itchio.read_page(itch_page())
+    text, href = _itchio.licence_row(facts)
+    assert _itchio.licence_fields(text, href) == (
+        "CC0-1.0", "Creative Commons Zero v1.0 Universal", "https://itch.io/game-assets/assets-cc0",
+    )
+
+
+def test_any_other_licence_row_is_recorded_verbatim_for_a_person():
+    facts = _itchio.read_page(itch_page(
+        href="https://itch.io/game-assets/assets-cc-by-4-0",
+        text="Creative Commons Attribution v4.0 International"))
+    ident, name, _ = _itchio.licence_fields(*_itchio.licence_row(facts))
+    assert ident == "LicenseRef-itch-assets-cc-by-4-0"
+    assert name == "Creative Commons Attribution v4.0 International"
+
+
+def test_no_licence_row_is_no_licence():
+    facts = _itchio.read_page("<div class='game_info_panel_widget'><table>"
+                              "<tr><td>Status</td><td>Released</td></tr></table></div>")
+    assert _itchio.licence_row(facts) == (None, None)
+    assert _itchio.licence_fields(None, None) == (None, None, None)
+
+
+def test_only_a_file_both_sides_call_free_is_taken():
+    page = _itchio.read_page(itch_page()).uploads
+    api = [
+        {"id": 1, "display_name": "Free", "filename": "KayKit_Furniture_FREE.zip"},
+        {"id": 2, "display_name": "Extra", "filename": "extra.zip"},
+        {"id": 3, "display_name": None, "filename": "unlisted.zip"},
+        {"id": 4, "display_name": "Free", "filename": "x.zip", "min_price": 500},
+        {"id": 5, "display_name": "Free", "filename": "y.zip", "storage": "external"},
+    ]
+    free, refused = _itchio.free_uploads(api, page)
+    assert [u["id"] for u in free] == [1]
+    why = dict((u["id"], reason) for u, reason in refused)
+    assert "$9.99" in why[2]
+    assert "not in the page's file list" in why[3]
+    assert "500 cents" in why[4]
+    assert "elsewhere" in why[5]
+
+
+def test_pick_takes_the_only_file_or_the_named_one():
+    one = [{"id": 1, "filename": "a.zip"}]
+    assert _itchio.pick(one, None)["id"] == 1
+    two = one + [{"id": 2, "filename": "b.zip"}]
+    assert _itchio.pick(two, "B.zip")["id"] == 2
+    with pytest.raises(FetchError, match="--upload"):
+        _itchio.pick(two, None)
+    with pytest.raises(FetchError, match="no free file"):
+        _itchio.pick([], None)
+
+
+def test_no_key_is_a_clear_refusal_naming_robots_txt():
+    with pytest.raises(FetchError) as exc:
+        _itchio.uploads(123, None)
+    assert "robots.txt" in str(exc.value)
+    assert "klin secret set itch" in str(exc.value)
+    assert "--adopt" in str(exc.value)
+
+
+class _Opener(object):
+    def __init__(self, raise_=None, body=b""):
+        self.raise_ = raise_
+        self.body = body
+        self.seen = []
+
+    def open(self, request, timeout=None):
+        self.seen.append(request)
+        if self.raise_:
+            raise self.raise_
+        return io.BytesIO(self.body)
+
+
+def test_the_key_goes_to_the_api_and_the_redirect_is_not_followed():
+    redirect = HTTPError("https://api.itch.io/uploads/7/download", 302, "Found",
+                         {"Location": "https://cdn.example/signed?x=1"}, None)
+    opener = _Opener(raise_=redirect)
+    got = _itchio.signed_url({"id": 7}, "SECRET", opener=opener)
+    assert got == "https://cdn.example/signed?x=1"
+    assert opener.seen[0].full_url == "https://api.itch.io/uploads/7/download"
+    assert opener.seen[0].get_header("Authorization") == "Bearer SECRET"
+
+
+def test_a_json_answer_with_a_url_is_the_file():
+    opener = _Opener(body=b'{"url": "https://cdn.example/f"}')
+    assert _itchio.signed_url({"id": 7}, "K", opener=opener) == "https://cdn.example/f"
+
+
+def test_an_answer_with_no_url_is_an_error_not_a_guess():
+    with pytest.raises(FetchError, match="neither a redirect nor a url"):
+        _itchio.signed_url({"id": 7}, "K", opener=_Opener(body=b"<html>hi</html>"))
+
+
+class Args(object):
+    def __init__(self, **kw):
+        self.families = None
+        self.dest = None
+        self.resume = False
+        self.dry_run = False
+        self.force = False
+        self.adopt = None
+        self.upload = None
+        for key, value in kw.items():
+            setattr(self, key, value)
+
+
+class Ctx(object):
+    def __init__(self, args, dest):
+        self.args = args
+        self.manifest = {}
+        self.lines = []
+        self.dest = dest
+        self.stream = io.StringIO()
+
+    def say(self, text=""):
+        self.lines.append(text)
+
+    def token(self, name):
+        return "SECRET" if name == "itch" else None
+
+
+def test_the_download_itself_carries_no_credential(tmp_path, monkeypatch):
+    calls = {}
+    monkeypatch.setattr(_itchio, "uploads", lambda gid, token: [
+        {"id": 1, "display_name": "Free", "filename": "pack.zip", "size": 3}])
+    monkeypatch.setattr(_itchio, "signed_url", lambda upload, token: "https://cdn.example/f")
+
+    def fake_download(url, dest, **kw):
+        calls["url"], calls["kw"] = url, kw
+        return {"path": dest, "bytes": 3, "sha256": "0" * 64}
+
+    monkeypatch.setattr(net, "download", fake_download)
+    monkeypatch.setattr(fetch, "finish", lambda ctx, record, got: 0)
+    ctx = Ctx(Args(dest=str(tmp_path)), tmp_path)
+    record = fetch.record_pack("itch", "a--b", "https://a.itch.io/b")
+    page = _itchio.read_page(itch_page())
+    assert _itchio.fetch_upload(ctx, record, "https://a.itch.io/b", "itch", "a--b",
+                                {"id": 9}, page) == 0
+    assert calls["url"] == "https://cdn.example/f"
+    assert "token" not in calls["kw"]
+
+
+def test_a_dry_run_lists_free_and_paid_and_asks_nothing_of_the_api(tmp_path, monkeypatch):
+    monkeypatch.setattr(_itchio, "uploads", lambda *a: pytest.fail("the API was called"))
+    ctx = Ctx(Args(dry_run=True), tmp_path)
+    record = fetch.record_pack("itch", "a--b", "https://a.itch.io/b")
+    page = _itchio.read_page(itch_page())
+    assert _itchio.fetch_upload(ctx, record, "https://a.itch.io/b", "itch", "a--b", {}, page) == 0
+    text = "\n".join(ctx.lines)
+    assert "free on the page   Free" in text
+    assert "paid, skipped      Extra" in text
+
+
+# --------------------------------------------------------------------------
+# Where a pack lands
+# --------------------------------------------------------------------------
+
+def test_a_pack_lands_in_the_store_library(tmp_path, monkeypatch):
+    monkeypatch.setenv("KLIN_CONFIG", str(tmp_path / "none.yaml"))
+    ctx = Ctx(Args(), tmp_path)
+    ctx.manifest = {"paths": {"root": str(tmp_path / "store")}}
+    got = fetch.library_path(ctx, "kaykit", "furniture-bits", "f.zip")
+    assert got == str(tmp_path / "store" / "library" / "kaykit" / "furniture-bits" / "f.zip")
+
+
+def test_dest_still_wins(tmp_path):
+    ctx = Ctx(Args(dest=str(tmp_path)), tmp_path)
+    assert fetch.library_path(ctx, "kaykit", "p", "f.zip") == str(tmp_path / "f.zip")
+
+
+def test_a_pack_record_is_a_pack():
+    record = fetch.record_pack("quaternius", "ultimatenature", "https://quaternius.com/packs/ultimatenature.html")
+    assert record["id"] == "quaternius-ultimatenature"
+    assert record["kind"] == "pack"
+    assert record["source"]["url"].endswith("ultimatenature.html")
