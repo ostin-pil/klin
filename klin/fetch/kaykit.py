@@ -15,9 +15,13 @@ notes say so. A pack needed as FBX comes `--via itch`.
 **itch.io, for the rest and on request (`--via itch`).** The free tier only,
 through the API with the `itch` secret. Its licence is itch's `Asset license`
 row, which on KayKit's pages reads "Creative Commons Zero v1.0 Universal". The
-paid Extra and Source tiers are never taken. KayKit's site quotes the same
-CC0 sentence for every pack, and it goes into the notes beside whichever
-licence was recorded.
+paid Extra and Source tiers are never taken.
+
+**kaylousberg.com is not needed.** The record's source is the pack's itch.io
+page, the GitHub route reads only GitHub, and the itch.io route reads only
+itch.io. The site's CC0 sentence goes into the notes when the site answers.
+When it does not (it answered klin with a bot check from 2026-12-11), the
+notes say so and the record is otherwise the same.
 """
 
 import re
@@ -67,24 +71,25 @@ def licence_from_file(text):
 
 def run(args, ctx):
     slug = site.slug_of(args.pack)
-    facts = site.parse_page(net.get_text(site.page_url(slug)), slug)
-    via = args.via or ("github" if facts["repo"] else "itch")
-    if via == "github" and not facts["repo"]:
-        raise FetchError(
-            "%s is not mirrored on GitHub; fetch it --via itch" % slug
-        )
+    repo, github = site.mirror(slug)
+    via = args.via or ("github" if repo else "itch")
+    if via == "github" and not repo:
+        raise FetchError("%s is not mirrored on GitHub; fetch it --via itch" % slug)
 
-    record = record_pack(NAME, slug, facts["url"])
+    url = site.page_url(slug)
+    record = record_pack(NAME, slug, url)
     record["author"]["name"] = "Kay Lousberg"
     record["author"]["url"] = "https://kaylousberg.com"
-    if facts["licence_sentence"]:
-        record["notes"] = 'kaylousberg.com says: "%s"' % facts["licence_sentence"]
-    ctx.say("%s, via %s" % (facts["title"], via))
+    sentence, note = site.site_sentence(slug)
+    if sentence:
+        record["notes"] = 'kaylousberg.com says: "%s"' % sentence
+    else:
+        record["notes"] = "kaylousberg.com was not read: %s" % note
+        ctx.say("note: %s" % note)
+    ctx.say("%s, via %s" % (slug, via))
 
     if via == "itch":
-        if not facts["itch"]:
-            raise FetchError("%s links no itch.io page" % facts["url"])
-        data, page, _ = _itchio.game(facts["itch"])
+        data, page, _ = _itchio.game(url)
         text, href = _itchio.licence_row(page)
         ident, name, link = _itchio.licence_fields(text, href)
         record["licence"]["id"] = ident
@@ -93,9 +98,9 @@ def run(args, ctx):
         spdx_text(ctx, record)
         how, found = classify(ctx, record)
         report_classification(ctx, record, how, found)
-        return _itchio.fetch_upload(ctx, record, facts["itch"], NAME, slug, data, page)
+        return _itchio.fetch_upload(ctx, record, url, NAME, slug, data, page)
 
-    owner, repo = site.GITHUB_USER, facts["repo"]
+    owner = site.GITHUB_USER
     commit = net.get_json(API % (owner, repo))
     sha = commit.get("sha")
     if not sha or not re.match(r"^[0-9a-f]{40}$", sha):
@@ -126,7 +131,7 @@ def run(args, ctx):
             "--adopt is for a file downloaded by hand from itch.io; give --via itch too"
         )
 
-    write_sidecar(dest, {"commit": commit, "page": facts})
+    write_sidecar(dest, {"commit": commit, "page": url, "github": github})
     ctx.say("fetching %s" % url)
     got = net.download(url, dest, resume=False, stream=ctx.stream, force=args.force)
     record["notes"] = " ".join(filter(None, [

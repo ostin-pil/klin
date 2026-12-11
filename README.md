@@ -777,9 +777,9 @@ lands in `{library}/<provider>/<pack>/`, which every project shares (see
 klin find quaternius                       # every pack on quaternius.com
 klin find quaternius downtowncitymegakit   # its licence, formats and host
 klin fetch quaternius downtowncitymegakit  # the free [Standard] zip, via itch.io
-klin find kaykit                           # 18 packs, 10 mirrored on GitHub
+klin find kaykit                           # 33 itch.io pages, 10 mirrored on GitHub
 klin fetch kaykit furniture-bits           # from GitHub at a pinned commit, no key
-klin fetch kaykit platformer               # itch.io only, so it needs the key
+klin fetch kaykit kaykit-platformer        # itch.io only, so it needs the key
 klin fetch itch quaternius/universal-animation-library   # any itch.io page
 ```
 
@@ -810,7 +810,18 @@ command with `--adopt <zip>`.
 The repositories export-ignore their FBX folders. The mirrors are version 1.0,
 so a newer version, or the FBX, comes `--via itch`.
 
-How each site was read, dated 2026-12-06, is in the module docstrings:
+**KayKit's catalogue is its itch.io profile, and kaylousberg.com is only a
+second witness.** A pack is named by its itch.io slug, and session 16's
+kaylousberg.com slugs still work. On 2026-12-11 the site answered klin with a
+bot check, so the site's CC0 sentence goes into a record's notes when the site
+answers, and the notes say why when it does not.
+
+**A bot check is an error, never an empty page.** A page whose title is a
+known bot check ("One moment, please...", Cloudflare's "Just a moment...")
+is refused with a message saying the site is refusing scripted clients.
+klin names itself in every request and does not get past such checks.
+
+How each site was read, dated, is in the module docstrings:
 `klin/find/quaternius.py`, `klin/find/kaykit.py` and `klin/fetch/_itchio.py`.
 
 ## Layout

@@ -114,19 +114,26 @@ def test_a_foreign_url_is_not_a_quaternius_pack():
 # KayKit
 # --------------------------------------------------------------------------
 
-K_INDEX = """
-<a href='https://kaylousberg.com/game-assets/furniture-bits'>x</a>
-<a href='https://kaylousberg.com/game-assets/platformer'>y</a>
-<a href='https://kaylousberg.com/game-assets/furniture-bits'>x again</a>
+K_PROFILE = """
+<div data-game_id="3722247" class="game_cell has_cover lazy_images"><div class="game_cell_data"><div class="game_title"><a href="https://kaylousberg.itch.io/kaykit-complete" data-action="game_grid" class="title game_link" data-label="game:3722247:title">The Complete KayKit</a><div class="price_tag meta_tag"><div class="price_value">$150</div></div></div></div></div>
+<div data-game_id="4636857" class="game_cell has_cover lazy_images"><div class="game_cell_data"><div class="game_title"><a href="https://kaylousberg.itch.io/kaykit-series-6" data-action="game_grid" class="title game_link" data-label="game:4636857:title">KayKit - Character Pack : Mystery Monthly Series 6</a></div></div></div>
+<div data-game_id="1" class="game_cell has_cover lazy_images"><div class="game_cell_data"><div class="game_title"><a href="https://kaylousberg.itch.io/furniture-bits" data-action="game_grid" class="title game_link" data-label="game:1:title">KayKit : Furniture Bits</a></div></div></div>
+<div data-game_id="4636857" class="game_cell has_cover lazy_images"><div class="game_cell_data"><div class="game_title"><a href="https://kaylousberg.itch.io/kaykit-series-6" data-action="game_grid" class="title game_link" data-label="game:4636857:title">KayKit - Character Pack : Mystery Monthly Series 6</a><div class="price_tag meta_tag"><div class="price_value">$19.99</div></div></div></div></div>
 """
 
-K_PAGE = """
+K_SITE_PAGE = """
 <title>Kay Lousberg &middot; Furniture Bits</title>
 <p><strong><a href="https://kaylousberg.itch.io/furniture-bits">Download the pack here</a></strong></p>
 <ul>
 <li>50+ Low poly optimized 3D models</li>
 <li><strong>Free for personal and commercial use</strong>, no attribution required. (CC0 Licensed)</li>
 </ul>
+"""
+
+#: What kaylousberg.com served klin from 2026-12-11, cut down.
+BOT_CHECK = """<!DOCTYPE html><html lang="en"><head>
+<script>(function(){setTimeout(function(){window.location.reload();}, 5000);}())</script>
+<title>One moment, please...</title></head><body><div class="spinner"></div></body></html>
 """
 
 K_LICENCE = """\tKayKit : Furniture Bits (1.0)
@@ -136,23 +143,66 @@ K_LICENCE = """\tKayKit : Furniture Bits (1.0)
 """
 
 
-def test_kaykit_index_lists_each_pack_once():
-    assert kaykit_site.parse_index(K_INDEX) == ["furniture-bits", "platformer"]
+def test_the_profile_lists_each_pack_once_and_keeps_any_price_it_shows():
+    rows = kaykit_site.parse_profile(K_PROFILE)
+    assert [r["slug"] for r in rows] == ["kaykit-complete", "kaykit-series-6", "furniture-bits"]
+    assert rows[0]["price"] == "$150"
+    assert rows[1]["price"] == "$19.99"
+    assert rows[2]["price"] is None
+    assert rows[2]["title"] == "KayKit : Furniture Bits"
 
 
-def test_kaykit_page_gives_its_itch_link_sentence_and_mirror():
-    facts = kaykit_site.parse_page(K_PAGE, "furniture-bits")
-    assert facts["title"] == "Furniture Bits"
-    assert facts["itch"] == "https://kaylousberg.itch.io/furniture-bits"
-    assert facts["licence_sentence"] == (
+@pytest.mark.parametrize("target, slug", [
+    ("furniture-bits", "furniture-bits"),
+    ("https://kaylousberg.itch.io/kaykit-medieval-hexagon", "kaykit-medieval-hexagon"),
+    ("medieval-hexagon", "kaykit-medieval-hexagon"),
+    ("https://kaylousberg.com/game-assets/dungeon-remastered", "kaykit-dungeon-pack"),
+    ("kaykit-dungeon-remastered", "kaykit-dungeon-pack"),
+])
+def test_session_16s_site_slugs_still_name_their_itch_pack(target, slug):
+    assert kaykit_site.slug_of(target) == slug
+
+
+def test_a_foreign_url_is_not_a_kaykit_pack():
+    with pytest.raises(FindError):
+        kaykit_site.slug_of("https://example.itch.io/furniture-bits")
+
+
+def test_mirrors_are_keyed_by_itch_slug():
+    repo, url = kaykit_site.mirror("kaykit-medieval-hexagon")
+    assert repo == "KayKit-Medieval-Hexagon-Pack-1.0"
+    assert url == "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0"
+    assert kaykit_site.mirror("kaykit-platformer") == (None, None)
+
+
+def test_every_mirror_and_alias_is_a_known_site_page_or_itch_slug():
+    for site in kaykit_site.ALIASES:
+        assert site in kaykit_site.SITE_SLUGS or site.startswith("kaykit-")
+    assert kaykit_site.site_slug("kaykit-medieval-hexagon") == "medieval-hexagon"
+    assert kaykit_site.site_slug("furniture-bits") == "furniture-bits"
+    assert kaykit_site.site_slug("mixed-bag-2") is None
+
+
+def test_the_site_sentence_is_quoted_when_the_site_answers():
+    sentence, note = kaykit_site.site_sentence("furniture-bits", get_page=lambda url: K_SITE_PAGE)
+    assert sentence == (
         "Free for personal and commercial use, no attribution required. (CC0 Licensed)"
     )
-    assert facts["repo"] == "KayKit-Furniture-Bits-1.0"
+    assert note is None
 
 
-def test_a_pack_not_on_github_has_no_mirror():
-    facts = kaykit_site.parse_page(K_PAGE, "platformer")
-    assert facts["repo"] is None and facts["github"] is None
+def test_a_bot_check_is_reported_and_never_read_as_a_page(monkeypatch):
+    monkeypatch.setattr(net, "get_text", lambda url, **kw: BOT_CHECK)
+    sentence, note = kaykit_site.site_sentence("furniture-bits")
+    assert sentence is None
+    assert "bot check" in note and "One moment, please..." in note
+    assert "kaylousberg.com" in note
+
+
+def test_a_pack_the_site_never_had_is_not_guessed_at():
+    sentence, note = kaykit_site.site_sentence(
+        "mixed-bag-2", get_page=lambda url: pytest.fail("the site was asked"))
+    assert sentence is None and "no page" in note
 
 
 def test_kaykit_licence_file_maps_to_cc0_only_when_it_says_so():
@@ -161,6 +211,71 @@ def test_kaykit_licence_file_maps_to_cc0_only_when_it_says_so():
     assert kaykit.licence_from_file(K_LICENCE.replace("publicdomain/zero", "licenses/by")) == (
         "LicenseRef-KayKit"
     )
+
+
+def test_fetch_kaykit_needs_nothing_from_the_site(tmp_path, monkeypatch):
+    """The GitHub route with the site blocked: same record, a note instead of the quote."""
+    pages = {
+        "https://api.github.com/repos/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/commits/HEAD":
+            {"sha": "9" * 40},
+    }
+    monkeypatch.setattr(net, "get_json", lambda url, **kw: pages[url])
+
+    def get_text(url, **kw):
+        if url.startswith("https://kaylousberg.com/"):
+            return BOT_CHECK
+        assert url.startswith("https://raw.githubusercontent.com/KayKit-Game-Assets/")
+        return K_LICENCE
+
+    monkeypatch.setattr(net, "get_text", get_text)
+    seen = {}
+    monkeypatch.setattr(fetch, "finish", lambda ctx, record, got: seen.setdefault("record", record) and 0)
+    ctx = Ctx(Args(dry_run=True, via=None, pack="furniture-bits"), tmp_path)
+    assert kaykit.run(ctx.args, ctx) == 0
+    text = "\n".join(ctx.lines)
+    assert "bot check" in text
+    assert "licence: CC0-1.0" in text
+
+
+# --------------------------------------------------------------------------
+# A bot check is never a page
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("title", [
+    "One moment, please...", "Just a moment...", "Attention Required! | Cloudflare",
+])
+def test_known_bot_checks_are_recognised_by_title(title):
+    assert net.interstitial("<html><title> %s </title></html>" % title) == title
+
+
+def test_a_page_that_mentions_a_bot_check_is_still_a_page():
+    page = "<title>Kay Lousberg &middot; Furniture Bits</title><p>Just a moment...</p>"
+    assert net.interstitial(page) is None
+
+
+def test_get_page_refuses_a_bot_check_with_a_plain_reason(monkeypatch):
+    monkeypatch.setattr(net, "get_text", lambda url, **kw: BOT_CHECK)
+    with pytest.raises(net.NetError) as exc:
+        net.get_page("https://kaylousberg.com/game-assets/furniture-bits")
+    message = str(exc.value)
+    assert "kaylousberg.com" in message
+    assert "refusing scripted clients" in message
+    assert "does not get past" in message
+
+
+def test_get_page_passes_a_real_page_through(monkeypatch):
+    monkeypatch.setattr(net, "get_text", lambda url, **kw: K_SITE_PAGE)
+    assert net.get_page("https://kaylousberg.com/x") == K_SITE_PAGE
+
+
+def test_quaternius_reports_a_bot_check_instead_of_an_empty_index(monkeypatch):
+    monkeypatch.setattr(net, "get_text", lambda url, **kw: BOT_CHECK)
+
+    class A(object):
+        pack = None
+
+    with pytest.raises(net.NetError, match="bot check"):
+        q.run(A(), io.StringIO())
 
 
 # --------------------------------------------------------------------------
