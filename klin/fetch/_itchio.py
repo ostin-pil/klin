@@ -263,7 +263,7 @@ def game(url, html=None):
     """`(data.json, page facts, html)` for a project page."""
     data = net.get_json(url + "/data.json")
     if html is None:
-        html = net.get_text(url)
+        html = net.get_page(url)
     return data, read_page(html), html
 
 

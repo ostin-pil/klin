@@ -147,7 +147,7 @@ def run(args, stream):
 
     if args.pack:
         slug = slug_of(args.pack)
-        facts = parse_page(net.get_text(page_url(slug)), slug)
+        facts = parse_page(net.get_page(page_url(slug)), slug)
         say(facts["title"])
         say("page      %s" % facts["url"])
         if facts["released"]:
@@ -172,7 +172,7 @@ def run(args, stream):
             say("the files themselves may not be redistributed. Read %s" % facts["licence_url"])
         return 0
 
-    rows = parse_index(net.get_text(INDEX))
+    rows = parse_index(net.get_page(INDEX))
     if not rows:
         raise FindError("the index linked no packs; its markup has changed")
     for slug, title in rows:

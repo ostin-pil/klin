@@ -56,7 +56,7 @@ def _plain(html):
 
 def run(args, ctx):
     slug = site.slug_of(args.pack)
-    facts = site.parse_page(net.get_text(site.page_url(slug)), slug)
+    facts = site.parse_page(net.get_page(site.page_url(slug)), slug)
     if not facts["licence"]:
         raise FetchError(
             "%s states no licence in its details panel; klin will not record a "
@@ -72,7 +72,7 @@ def run(args, ctx):
     record["licence"]["name"] = facts["licence"]
     record["licence"]["url"] = facts["licence_url"]
     if not mapped and facts["licence_url"] and facts["licence_url"].startswith(site.SITE):
-        text = _plain(net.get_text(facts["licence_url"]))
+        text = _plain(net.get_page(facts["licence_url"]))
         if text:
             record["licence"]["text"] = text
             ctx.say("licence text: %d characters from %s" % (len(text), facts["licence_url"]))
