@@ -17,11 +17,14 @@ through the API with the `itch` secret. Its licence is itch's `Asset license`
 row, which on KayKit's pages reads "Creative Commons Zero v1.0 Universal". The
 paid Extra and Source tiers are never taken.
 
-**kaylousberg.com is not needed.** The record's source is the pack's itch.io
-page, the GitHub route reads only GitHub, and the itch.io route reads only
-itch.io. The site's CC0 sentence goes into the notes when the site answers.
-When it does not (it answered klin with a bot check from 2026-12-11), the
-notes say so and the record is otherwise the same.
+**kaylousberg.com first, itch.io when it will not answer.** The pack is
+resolved by `klin.find.kaykit.resolve`: the site page names the itch.io page
+and gives its CC0 sentence, quoted in the notes, and the record's source is
+the site page, as in session 16. When the site refuses (it answered klin with
+a bot check for a while on 2026-12-11) or fails, the itch.io page comes from
+klin's table, the record's source is the itch.io page, and the notes say why.
+Neither route's licence depends on the site: GitHub's is the `LICENSE.txt`,
+and itch.io's is the `Asset license` row.
 """
 
 import re
@@ -69,24 +72,48 @@ def licence_from_file(text):
     return "LicenseRef-KayKit"
 
 
+def head_commit(owner, repo, token=None):
+    """The repository's head commit, from GitHub's API.
+
+    Anonymous calls share 60 an hour per address, which a day of trying packs
+    can spend (it did on 2026-12-11). A `github` secret, any personal token
+    with no scopes, lifts that. It is sent to api.github.com only: the licence
+    file and the zip are public and fetched with no credential.
+    """
+    try:
+        return net.get_json(API % (owner, repo), token=token)
+    except net.NetError as exc:
+        if "rate limit" in str(exc).lower() and not token:
+            raise FetchError(
+                "GitHub's anonymous limit (60 calls an hour) is spent. Wait an "
+                "hour, or store a token with no scopes as `klin secret set "
+                "github` and run this again."
+            )
+        raise
+
+
 def run(args, ctx):
-    slug = site.slug_of(args.pack)
-    repo, github = site.mirror(slug)
+    facts = site.resolve(args.pack)
+    slug, repo, github = facts["slug"], facts["repo"], facts["github"]
     via = args.via or ("github" if repo else "itch")
     if via == "github" and not repo:
         raise FetchError("%s is not mirrored on GitHub; fetch it --via itch" % slug)
 
-    url = site.page_url(slug)
-    record = record_pack(NAME, slug, url)
+    url = site.itch_url(facts["itch"])
+    source = site.site_url(facts["site"]) if facts["source"] == "site" else url
+    record = record_pack(NAME, slug, source)
     record["author"]["name"] = "Kay Lousberg"
     record["author"]["url"] = "https://kaylousberg.com"
-    sentence, note = site.site_sentence(slug)
-    if sentence:
-        record["notes"] = 'kaylousberg.com says: "%s"' % sentence
-    else:
-        record["notes"] = "kaylousberg.com was not read: %s" % note
-        ctx.say("note: %s" % note)
-    ctx.say("%s, via %s" % (slug, via))
+    if facts["sentence"]:
+        record["notes"] = 'kaylousberg.com says: "%s"' % facts["sentence"]
+    if facts["note"]:
+        record["notes"] = " ".join(filter(None, [
+            record.get("notes"),
+            "The itch.io page was not named by the site: %s" % facts["note"],
+        ]))
+        ctx.say("note: %s" % facts["note"])
+        ctx.say("      so the itch.io page is %s" % url)
+    ctx.say("%s, via %s" % (facts["title"] or slug, via))
 
     if via == "itch":
         data, page, _ = _itchio.game(url)
@@ -101,7 +128,7 @@ def run(args, ctx):
         return _itchio.fetch_upload(ctx, record, url, NAME, slug, data, page)
 
     owner = site.GITHUB_USER
-    commit = net.get_json(API % (owner, repo))
+    commit = head_commit(owner, repo, ctx.token("github"))
     sha = commit.get("sha")
     if not sha or not re.match(r"^[0-9a-f]{40}$", sha):
         raise FetchError("GitHub returned no commit for %s/%s" % (owner, repo))
@@ -131,7 +158,7 @@ def run(args, ctx):
             "--adopt is for a file downloaded by hand from itch.io; give --via itch too"
         )
 
-    write_sidecar(dest, {"commit": commit, "page": url, "github": github})
+    write_sidecar(dest, {"commit": commit, "pack": facts})
     ctx.say("fetching %s" % url)
     got = net.download(url, dest, resume=False, stream=ctx.stream, force=args.force)
     record["notes"] = " ".join(filter(None, [
