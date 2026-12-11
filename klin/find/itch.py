@@ -195,7 +195,7 @@ def run(args, stream):
     if args.target:
         url = page_url(args.target)
         data = net.get_json(url + "/data.json")
-        html = net.get_text(url)
+        html = net.get_page(url)
         table = _InfoTable()
         table.feed(html)
 

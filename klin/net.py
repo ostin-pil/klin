@@ -341,6 +341,52 @@ def get_text(url, token=None, timeout=60):
         raise NetError("could not reach %s: %s" % (_host(url), exc.reason))
 
 
+#: The `<title>` of pages a site serves instead of itself when it is checking
+#: whether the client is a browser. kaylousberg.com began answering klin with
+#: the first one on 2026-12-11, a page that reloads itself after five seconds,
+#: where on 2026-12-06 it had served the pack pages. The other two are
+#: Cloudflare's. Matched on the title alone, so a page that merely mentions
+#: one of these phrases in its body is not mistaken for one.
+INTERSTITIALS = (
+    "one moment, please...",
+    "just a moment...",
+    "attention required! | cloudflare",
+)
+
+_TITLE = re.compile(r"<title[^>]*>\s*(.*?)\s*</title>", re.I | re.S)
+
+
+def interstitial(text):
+    """The bot check's title when `text` is one instead of a page, else None."""
+    match = _TITLE.search(text or "")
+    if match and match.group(1).strip().lower() in INTERSTITIALS:
+        return match.group(1).strip()
+    return None
+
+
+def get_page(url, token=None, timeout=60):
+    """A server-rendered page, refused when a bot check came back instead.
+
+    A bot check arrives as `200 text/html`, so nothing in the transport says
+    no. Parsed as the page, it reads as a page with no licence and no links,
+    which a finder would report as "the page states none": a false statement
+    about the vendor. So it is an error, and the error says what happened.
+
+    klin does not get past such checks. It names itself in every request
+    (`USER_AGENT`), and a site that refuses named scripted clients has said
+    something about its terms that a disguise would ignore.
+    """
+    text = get_text(url, token=token, timeout=timeout)
+    title = interstitial(text)
+    if title:
+        raise NetError(
+            "%s answered with a bot check (%r) instead of the page, so it is "
+            "refusing scripted clients. klin names itself and does not get "
+            "past such checks; read the page in a browser instead." % (_host(url), title)
+        )
+    return text
+
+
 def get_json(url, token=None, timeout=60):
     """Fetch and parse a vendor metadata document."""
     request = Request(url, headers=_headers(token), method="GET")

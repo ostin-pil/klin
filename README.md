@@ -777,7 +777,7 @@ lands in `{library}/<provider>/<pack>/`, which every project shares (see
 klin find quaternius                       # every pack on quaternius.com
 klin find quaternius downtowncitymegakit   # its licence, formats and host
 klin fetch quaternius downtowncitymegakit  # the free [Standard] zip, via itch.io
-klin find kaykit                           # 18 packs, 10 mirrored on GitHub
+klin find kaykit                           # 18 packs on kaylousberg.com, 10 on GitHub
 klin fetch kaykit furniture-bits           # from GitHub at a pinned commit, no key
 klin fetch kaykit platformer               # itch.io only, so it needs the key
 klin fetch itch quaternius/universal-animation-library   # any itch.io page
@@ -810,7 +810,22 @@ command with `--adopt <zip>`.
 The repositories export-ignore their FBX folders. The mirrors are version 1.0,
 so a newer version, or the FBX, comes `--via itch`.
 
-How each site was read, dated 2026-12-06, is in the module docstrings:
+**KayKit is read from kaylousberg.com first, and from itch.io when the site
+will not answer.** The site lists the packs, names each one's itch.io page
+and states the licence in a sentence, quoted in the record's notes. On
+2026-12-11 it answered klin with a bot check for a while. When that happens,
+the list comes from KayKit's itch.io profile, the itch.io page from klin's
+table, and the output and the notes say so. A pack is named by its
+kaylousberg.com slug, or by its itch.io slug when the site never listed it.
+GitHub's anonymous API limit is 60 calls an hour, and `klin secret set github`
+(a token with no scopes) lifts it.
+
+**A bot check is an error, never an empty page.** A page whose title is a
+known bot check ("One moment, please...", Cloudflare's "Just a moment...")
+is refused with a message saying the site is refusing scripted clients.
+klin names itself in every request and does not get past such checks.
+
+How each site was read, dated, is in the module docstrings:
 `klin/find/quaternius.py`, `klin/find/kaykit.py` and `klin/fetch/_itchio.py`.
 
 ## Layout
