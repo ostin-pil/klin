@@ -15,8 +15,9 @@ klin applies it and quotes it back.
 
 v0.1. The ledger, the policy engine and the renderer came first, because the
 shared core is the reason this is one repo rather than several, so it exists
-before anything depends on it. On top of it sit two vendor adapters under
-`fetch`, the index, which scans what a machine already holds and traces each
+before anything depends on it. On top of it sit the adapters under `fetch`
+and `find` (model weights from Hugging Face and Civitai, asset packs from
+Quaternius, KayKit and itch.io), the index, which scans what a machine already holds and traces each
 file back to the models that made it, `gen`, which checks a workflow's licence
 posture before the GPU starts, and `conform`, which turns a mesh somebody else
 authored into one a project can ship.
@@ -763,6 +764,54 @@ at the target with the same bytes is skipped, so a second run is safe. A file
 there with different bytes is a conflict, and one conflict stops the whole
 apply before anything is written. The store's own git does not exist yet, so a
 migrate commits nothing.
+
+## Packs
+
+**`klin find` lists a creator's asset packs and `klin fetch` downloads one
+into the store's library, with a record that quotes its licence.** Three
+providers exist: Quaternius, KayKit (Kay Lousberg) and any itch.io page. A pack
+lands in `{library}/<provider>/<pack>/`, which every project shares (see
+`klin paths`), and its record's `kind` is `pack`.
+
+```
+klin find quaternius                       # every pack on quaternius.com
+klin find quaternius downtowncitymegakit   # its licence, formats and host
+klin fetch quaternius downtowncitymegakit  # the free [Standard] zip, via itch.io
+klin find kaykit                           # 18 packs, 10 mirrored on GitHub
+klin fetch kaykit furniture-bits           # from GitHub at a pinned commit, no key
+klin fetch kaykit platformer               # itch.io only, so it needs the key
+klin fetch itch quaternius/universal-animation-library   # any itch.io page
+```
+
+**The licence comes from the creator's own page, and only an exact match is
+mapped.** Quaternius states CC0 or QAL per pack, and only `CC0` linked to the
+CC0 deed becomes `CC0-1.0`. QAL is recorded as `LicenseRef-Quaternius-QAL`,
+with the text of its page, for a person to classify: it allows commercial use
+and forbids redistributing the files. KayKit's GitHub mirrors carry a
+`LICENSE.txt`, recorded whole. On itch.io the page's `Asset license` row is the
+licence. Only its `assets-cc0` slug is mapped, any other row is recorded word
+for word, and a page with no row gets no licence and fails the stage rule.
+
+**itch.io downloads need an API key** (`klin secret set itch`, made at
+https://itch.io/user/settings/api-keys). itch.io's robots.txt disallows its
+download pages, so klin uses `api.itch.io` and does not script the browser
+flow. The key goes to `api.itch.io` and nowhere else: klin asks it where the
+file is with redirects off, then fetches the file with no credential. A file is
+taken only when the page shows no price under it and the API carries none, so
+a paid Extra or Source tier is never downloaded. Without a key, download in a
+browser and record the file with `--adopt <path>`.
+
+**Older Quaternius packs are Google Drive folders, and Drive refuses scripted
+downloads of them with a quota error.** `klin fetch quaternius <pack>` prints
+the folder's link. Download it in a browser, which zips it, then run the same
+command with `--adopt <zip>`.
+
+**KayKit's GitHub archives hold glTF, OBJ and the texture, without the FBX.**
+The repositories export-ignore their FBX folders. The mirrors are version 1.0,
+so a newer version, or the FBX, comes `--via itch`.
+
+How each site was read, dated 2026-12-06, is in the module docstrings:
+`klin/find/quaternius.py`, `klin/find/kaykit.py` and `klin/fetch/_itchio.py`.
 
 ## Layout
 

@@ -161,6 +161,53 @@ def target_path(ctx, vendor, ident, filename):
     return os.path.join(ctx.cache_dir(), vendor, str(ident), filename)
 
 
+def library_path(ctx, source, pack, filename):
+    """`{library}/<source>/<pack>/<filename>`, or `--dest` when given.
+
+    A model weight goes to the cache because it is remade by downloading it
+    again. A found asset pack goes to the store's library, which every project
+    shares (`klin paths`), because the desk reviews it there and a project
+    takes from it. The cache is for what nobody reviews.
+    """
+    if ctx.args.dest:
+        return target_path(ctx, source, pack, filename)
+    from .. import paths
+
+    try:
+        root = paths.expand("{library}", ctx.manifest)
+    except paths.PathsError as exc:
+        raise FetchError("the store's library does not resolve: %s" % exc)
+    return os.path.join(root, source, str(pack), filename)
+
+
+def record_pack(source, pack, page_url):
+    """A record for one asset pack, with its page as the source."""
+    record = record_for(source, pack, None)
+    record["kind"] = "pack"
+    record["source"]["url"] = page_url
+    return record
+
+
+def spdx_text(ctx, record):
+    """Fill `licence.text` from SPDX's register when the id is a real one.
+
+    A pack page names its licence and links a deed. It ships no text, so the
+    register's copy is the lookup `hf` already falls back to.
+    """
+    from .. import spdx
+
+    ident = record["licence"].get("id")
+    if not ident or ident.startswith("LicenseRef-") or record["licence"].get("text"):
+        return
+    try:
+        where, text = spdx.text(ident)
+    except Exception:
+        where, text = None, None
+    if text:
+        record["licence"]["text"] = text
+        ctx.say("licence text: %d characters from %s" % (len(text), where))
+
+
 def write_sidecar(path, payload):
     """The vendor's raw metadata, beside the file.
 
@@ -418,6 +465,13 @@ def record_for(vendor, ident, filename):
     return record
 
 
+def _size(count):
+    """GiB for a weight, MiB for a pack, so neither reads as zero."""
+    if count >= 1 << 30:
+        return "%.2f GiB" % (count / float(1 << 30))
+    return "%.1f MiB" % (count / float(1 << 20))
+
+
 def finish(ctx, record, facts, linked=None):
     """Write the record and tell the user what to run next."""
     record["sha256"] = facts["sha256"]
@@ -430,7 +484,7 @@ def finish(ctx, record, facts, linked=None):
     ledger.add(path, record, replace=True)
 
     ctx.say("")
-    ctx.say("%s  %.2f GiB" % (facts["path"], facts["bytes"] / float(1 << 30)))
+    ctx.say("%s  %s" % (facts["path"], _size(facts["bytes"])))
     if linked:
         ctx.say("linked  %s" % linked)
     ctx.say("sha256  %s" % facts["sha256"])

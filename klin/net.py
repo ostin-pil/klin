@@ -57,6 +57,8 @@ BINARY_TYPES = (
     "binary/octet-stream",
     "application/x-safetensors",
     "application/zip",
+    # Windows-flavoured servers name a zip this way. Same bytes, same guards.
+    "application/x-zip-compressed",
 )
 
 CLOUDFLARE_BLOCK = re.compile(r"error code:\s*(\d+)")
