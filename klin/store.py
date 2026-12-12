@@ -16,7 +16,9 @@ Four promises, each kept here and nowhere else:
   no-op, so an old record can always open its files.
 - Every write of a record is a commit. A history a person has to remember to
   commit has holes in it.
-- A verdict is appended, never edited. `append_verdict` is the only writer.
+- A verdict is appended, never edited. `append_verdict` is the only writer,
+  and `undo` is a verdict too: it withdraws the one before it on that
+  candidate, so the history keeps both. The queue is appended the same way.
 - `verify` fails when a file that a record or a lock file names is missing or
   no longer has its hash.
 
@@ -43,7 +45,11 @@ from . import migrate, paths
 
 RECORD = "asset.json"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
-VERDICTS = ("accept", "reject", "redo")
+VERDICTS = ("accept", "reject", "redo", "undo")
+QUEUE_MARKS = ("queued", "none", "withdrawn")
+
+#: Lists a write may only extend: what came before stays, in order.
+APPEND_ONLY = ("verdicts", "queue")
 PARTIAL = ".klin-partial"
 
 #: What the store's git never tracks, when those folders sit inside the root.
@@ -240,8 +246,8 @@ class Store(object):
     def write(self, folder, record, message=None):
         """Write a record and commit it. Every file it names must be stored first.
 
-        Refuses a record that edits or drops a verdict already recorded, so
-        `append_verdict` stays the only way verdicts change.
+        Refuses a record that edits or drops a verdict or queue mark already
+        recorded, so appending stays the only way either changes.
         """
         self._require()
         problems = check_record(record)
@@ -255,13 +261,15 @@ class Store(object):
                 )
         path = self.record_path(folder)
         if os.path.isfile(path):
-            old = _load(path).get("verdicts") or []
-            new = record.get("verdicts") or []
-            if new[: len(old)] != old:
-                raise StoreError(
-                    "the record changes or drops a verdict already recorded; "
-                    "verdicts are only ever appended"
-                )
+            before = _load(path)
+            for key in APPEND_ONLY:
+                old = before.get(key) or []
+                new = record.get(key) or []
+                if new[: len(old)] != old:
+                    raise StoreError(
+                        "the record changes or drops %s already recorded; "
+                        "%s are only ever appended" % (key, key)
+                    )
         if not os.path.isdir(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
         _dump(path, record)
@@ -284,6 +292,31 @@ class Store(object):
             folder,
             record,
             "klin: %s %s on %s" % (verdict, candidate[:12], record.get("id", "?")),
+        )
+
+    def append_queue(self, folder, mark, candidate=None, by="desk", when=None):
+        """Append one queue mark (D-264): `queued` or `withdrawn` on a candidate,
+        `none` (none of these) on the asset, or `withdrawn` of a `none`."""
+        if mark not in QUEUE_MARKS:
+            raise StoreError("a queue mark is one of %s, not %r" % (", ".join(QUEUE_MARKS), mark))
+        record = self.read(folder)
+        entry = {"mark": mark, "at": when or _now(), "by": by}
+        if candidate is not None:
+            known = dict((c.get("sha256"), c) for c in record.get("candidates") or [])
+            if candidate not in known:
+                raise StoreError("%s is not one of this asset's candidates" % candidate)
+            if mark == "none":
+                raise StoreError("'none' is a mark on the asset, not on a candidate")
+            entry["candidate"] = candidate
+            if known[candidate].get("key"):
+                entry["key"] = known[candidate]["key"]
+        elif mark == "queued":
+            raise StoreError("'queued' needs a candidate")
+        record.setdefault("queue", []).append(entry)
+        return self.write(
+            folder,
+            record,
+            "klin: %s %s on %s" % (mark, (candidate or "asset")[:12], record.get("id", "?")),
         )
 
     def records(self):
@@ -421,6 +454,9 @@ def check_record(record):
             problems.append("a candidate has no sha256")
         else:
             known.add(candidate["sha256"])
+    queue = record.get("queue", [])
+    if not isinstance(queue, list):
+        problems.append("'queue' is not a list")
     verdicts = record.get("verdicts", [])
     if not isinstance(verdicts, list):
         problems.append("'verdicts' is not a list")
@@ -431,6 +467,19 @@ def check_record(record):
         elif verdict.get("candidate") not in known:
             problems.append("a verdict names %s, which is not a candidate" % verdict.get("candidate"))
     return problems
+
+
+def standing(record):
+    """Each candidate's verdict now, after undos: {candidate sha256: verdict entry}."""
+    stacks = {}
+    for entry in record.get("verdicts") or []:
+        stack = stacks.setdefault(entry.get("candidate"), [])
+        if entry.get("verdict") == "undo":
+            if stack:
+                stack.pop()
+        else:
+            stack.append(entry)
+    return dict((k, v[-1]) for k, v in stacks.items() if v)
 
 
 def _load(path):
