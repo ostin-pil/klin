@@ -15,6 +15,7 @@
     klin migrate <source> <target> [--apply]
     klin store init | put <file>... | backup <folder>
     klin verify [--lock <file>]... [--quick]
+    klin desk [--project NAME] [--port N] [--theme <css>] [--open]
 
 `ls` and `show` sit at the top level rather than under `index` because they are
 the interface to the corpus, not to the scanner. Somebody browsing what they
@@ -38,7 +39,7 @@ import sys
 import textwrap
 
 from . import conform, fetch, find, gen, index, ledger, manifest, net, policy, render
-from . import migrate, paths, secrets, store
+from . import desk, migrate, paths, secrets, store
 
 WRAP = 78
 
@@ -860,6 +861,25 @@ def cmd_verify(args, stream):
     return 0
 
 
+def cmd_desk(args, stream):
+    st = _store(args)
+    if not st.is_initialised():
+        raise store.StoreError("%s is not a store yet; run `klin store init` first" % st.root)
+    theme = os.path.abspath(args.theme) if args.theme else None
+    if theme and not os.path.isfile(theme):
+        raise store.StoreError("the theme %s does not exist" % theme)
+    d = desk.Desk(st, project=args.project, theme=theme)
+
+    def ready(server, url):
+        _out(stream, "klin desk | %s" % st.root)
+        _out(stream, "  %s%s" % (url, "  (theme %s)" % theme if theme else ""))
+        _out(stream, "  every verdict and queue mark is committed to the store; Ctrl+C stops")
+        stream.flush()
+
+    desk.serve(d, port=args.port, open_browser=args.open, ready=ready)
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="klin", description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=".", help="project root (default: cwd)")
@@ -1023,6 +1043,13 @@ def build_parser():
     checking.add_argument("--quick", action="store_true", help="presence and read-only only, no rehash")
     checking.add_argument("--project", default=None, help="the project's name, if the manifest has none")
     checking.set_defaults(func=cmd_verify)
+
+    reviewing = verbs.add_parser("desk", help="the review desk: a local web page over the store")
+    reviewing.add_argument("--project", default=None, help="the project's name, if the manifest has none")
+    reviewing.add_argument("--port", type=int, default=8765, help="the port on 127.0.0.1 (default 8765; 0 picks one)")
+    reviewing.add_argument("--theme", default=None, help="a CSS file setting the desk's --desk-* properties")
+    reviewing.add_argument("--open", action="store_true", help="open the page in the browser")
+    reviewing.set_defaults(func=cmd_desk)
 
     return parser
 

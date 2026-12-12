@@ -727,9 +727,8 @@ reasoning and the alternatives that were weighed.
 **Every folder of the asset store is a template, and `klin paths` prints where
 each one resolves and which layer set it.** The store is being built in steps,
 and its design is Overdude's `docs/design/asset-desk.md`. The paths and a safe
-way to copy old folders in came first. The store's core is next: records under
-git, blobs by hash, and `klin verify`. The importer and the review screens are
-still to come.
+way to copy old folders in came first. Then the store's core: records under git,
+blobs by hash, and `klin verify`. Then the desk, where a person reviews them.
 
 ```
 klin paths                     # every path, its value, its template, its layer
@@ -789,10 +788,38 @@ klin store backup E:\AssetsBackup   # new blobs, then the history, to a second d
   until every file it names is stored, so it never points at nothing. A lock
   file follows the same rule.
 - **Verdicts are appended and never edited.** `accept`, `reject` or `redo`
-  names one candidate's sha256. A write that changes or drops an earlier verdict
-  is refused.
+  names one candidate's sha256, and `undo` withdraws the one before it on that
+  candidate. A write that changes or drops an earlier verdict is refused. The
+  queue (`queued`, `none`, `withdrawn`) is appended the same way.
 - **`klin store backup` never deletes.** It copies the blobs the target lacks,
   each checked by hash, and pushes the store's branches to `store.git` there.
+
+### The desk
+
+**`klin desk` is a local web page over the store, where a person judges each
+candidate with one key.** It shows a grid of assets, one asset's candidates
+side by side, and the asset's history.
+
+```
+klin desk --project overdude --open
+klin desk --project overdude --theme C:\path\to\theme.css --port 8765
+```
+
+- **Every verdict and queue mark goes through the store,** so it is appended
+  and committed. The page cannot edit history.
+- **Keys:** A accept, E redo, R reject, U undo, N note, Q queue a found
+  candidate to be cut, C compare two, V the next view, arrows to move, G the
+  grid, H the history. A candidate the search's filter hid stays behind
+  *Show hidden*.
+- **A cut turns in 3D** when its record names a mesh (`view.mesh`, or a file
+  ending `.glb`), painted by `view.paint` if it has one. three.js comes from
+  jsDelivr, so the 3D view needs the network. Pictures do not.
+- **It answers this machine only.** It binds to 127.0.0.1, and a write must
+  carry the token the page was served with and a local `Host`, so another
+  site open in the same browser cannot post to it.
+- **A project's look is a theme.** The page's colours, fonts and edges are
+  `--desk-*` custom properties, and `--theme` serves a CSS file that sets
+  them after klin's own plain defaults.
 
 DVC was tried for the blobs first and not kept. It hashes a folder as one md5,
 so it cannot say which file changed, and it cannot trace one mesh to its maker.
@@ -873,6 +900,7 @@ klin/                    the Python package
   paths.py               the store's folders as layered templates
   migrate.py             copy a folder into the store, plan first
   store.py               records under git, blobs by hash, verify, backup
+  desk/                  the review desk: a local server and its one page
   secrets.py             credential lookup, references only in the manifest
   net.py                 streaming downloads and the four guards
   fetch/                 vendor adapters, discovered rather than listed
@@ -888,7 +916,7 @@ klin/                    the Python package
   index/                 what is on this machine, and what made it
     png.py               chunk framing, stdlib only
     comfy.py             the graph a ComfyUI output carries about itself
-  cli.py                 fetch | gen | conform | ledger | secret | index | paths | migrate | store | verify
+  cli.py                 fetch | gen | conform | ledger | secret | index | paths | migrate | store | verify | desk
 plugin/                  the Claude Code plugin: skill and command
 tests/
 .claude-plugin/          the marketplace, so a second plugin is a directory
