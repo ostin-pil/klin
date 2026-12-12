@@ -725,10 +725,11 @@ reasoning and the alternatives that were weighed.
 ## Paths and the store
 
 **Every folder of the asset store is a template, and `klin paths` prints where
-each one resolves and which layer set it.** The store itself, with its records,
-blobs and review screens, is being built in steps. Its design is Overdude's
-`docs/design/asset-desk.md`. This is the first step: the paths, and a safe way to
-copy old folders in.
+each one resolves and which layer set it.** The store is being built in steps,
+and its design is Overdude's `docs/design/asset-desk.md`. The paths and a safe
+way to copy old folders in came first. The store's core is next: records under
+git, blobs by hash, and `klin verify`. The importer and the review screens are
+still to come.
 
 ```
 klin paths                     # every path, its value, its template, its layer
@@ -762,8 +763,40 @@ nothing unless given `--apply`. It then copies every file, checks each copy's
 sha256 against its source, and leaves the source where it was. A file already
 at the target with the same bytes is skipped, so a second run is safe. A file
 there with different bytes is a conflict, and one conflict stops the whole
-apply before anything is written. The store's own git does not exist yet, so a
-migrate commits nothing.
+apply before anything is written. A migrate copies files and commits nothing:
+records reach the store's git through klin's own writes.
+
+### The store's core
+
+**The store is a git repository of `asset.json` records, beside a folder of
+blobs named by their sha256, and `klin verify` checks the two agree.**
+
+```
+klin store init                 # make {root} a git repo that ignores blobs, cache, catalogue
+klin store put a.glb b.png      # store each file once, by hash, read-only
+klin verify                     # every file a record names: present, read-only, its hash
+klin verify --lock assets.lock.json --quick   # also a project's lock; skip the rehash
+klin store backup E:\AssetsBackup   # new blobs, then the history, to a second disk
+```
+
+- **A blob is written once.** Its name is its sha256. It is checked after the
+  copy, set read-only and never overwritten, so an old record can still open
+  its files. The same bytes twice are one blob.
+- **Every write of a record is a commit,** authored by klin. A record changed
+  by hand shows in `klin verify` as not committed.
+- **A record names a file by an object with a `sha256` key,** at any depth, such
+  as `{"name": "armchair.glb", "sha256": "..."}`. A record cannot be written
+  until every file it names is stored, so it never points at nothing. A lock
+  file follows the same rule.
+- **Verdicts are appended and never edited.** `accept`, `reject` or `redo`
+  names one candidate's sha256. A write that changes or drops an earlier verdict
+  is refused.
+- **`klin store backup` never deletes.** It copies the blobs the target lacks,
+  each checked by hash, and pushes the store's branches to `store.git` there.
+
+DVC was tried for the blobs first and not kept. It hashes a folder as one md5,
+so it cannot say which file changed, and it cannot trace one mesh to its maker.
+The record that does both is klin's either way (Overdude session 255).
 
 ## Packs
 
@@ -839,6 +872,7 @@ klin/                    the Python package
   manifest.py            the per-project manifest
   paths.py               the store's folders as layered templates
   migrate.py             copy a folder into the store, plan first
+  store.py               records under git, blobs by hash, verify, backup
   secrets.py             credential lookup, references only in the manifest
   net.py                 streaming downloads and the four guards
   fetch/                 vendor adapters, discovered rather than listed
@@ -854,7 +888,7 @@ klin/                    the Python package
   index/                 what is on this machine, and what made it
     png.py               chunk framing, stdlib only
     comfy.py             the graph a ComfyUI output carries about itself
-  cli.py                 fetch | gen | conform | ledger | secret | index | paths | migrate
+  cli.py                 fetch | gen | conform | ledger | secret | index | paths | migrate | store | verify
 plugin/                  the Claude Code plugin: skill and command
 tests/
 .claude-plugin/          the marketplace, so a second plugin is a directory

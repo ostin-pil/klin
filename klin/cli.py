@@ -13,6 +13,8 @@
     klin show <path fragment>
     klin paths [--json] [--project NAME]
     klin migrate <source> <target> [--apply]
+    klin store init | put <file>... | backup <folder>
+    klin verify [--lock <file>]... [--quick]
 
 `ls` and `show` sit at the top level rather than under `index` because they are
 the interface to the corpus, not to the scanner. Somebody browsing what they
@@ -36,7 +38,7 @@ import sys
 import textwrap
 
 from . import conform, fetch, find, gen, index, ledger, manifest, net, policy, render
-from . import migrate, paths, secrets
+from . import migrate, paths, secrets, store
 
 WRAP = 78
 
@@ -809,6 +811,55 @@ def cmd_migrate(args, stream):
     return 0
 
 
+def _store(args):
+    data, _ = _load_optional(args)
+    return store.Store.from_paths(data, project=args.project)
+
+
+def cmd_store_init(args, stream):
+    st = _store(args)
+    did = st.init()
+    _out(stream, "klin store init | %s" % st.root)
+    for line in did or ["already a store; nothing to do"]:
+        _out(stream, "  %s" % line)
+    return 0
+
+
+def cmd_store_put(args, stream):
+    st = _store(args)
+    for path in args.files:
+        sha, written = st.put(os.path.abspath(path))
+        _out(stream, "%s  %s  %s" % (sha, "stored" if written else "already there", path))
+    return 0
+
+
+def cmd_store_backup(args, stream):
+    st = _store(args)
+    target = os.path.abspath(os.path.expanduser(args.target))
+    copied, there = st.backup(target)
+    _out(stream, "klin store backup | %s -> %s" % (st.root, target))
+    _out(stream, "  blobs copied %d, already there %d, each checked by sha256" % (copied, there))
+    _out(stream, "  history pushed to %s" % os.path.join(target, "store.git"))
+    return 0
+
+
+def cmd_verify(args, stream):
+    st = _store(args)
+    locks = [os.path.abspath(p) for p in args.lock or []]
+    problems = st.verify(locks=locks, quick=args.quick)
+    records = [p for p, r in st.records()] if st.is_initialised() else []
+    _out(stream, "klin verify | %s | %d record(s), %d lock file(s)%s"
+         % (st.root, len(records), len(locks), " | quick: no rehash" if args.quick else ""))
+    for where, what in problems:
+        _out(stream, "  %s: %s" % (where, what))
+    if problems:
+        _out(stream, "%d problem(s)" % len(problems))
+        return 1
+    _out(stream, "every file named is present, read-only%s"
+         % ("" if args.quick else " and has its hash"))
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="klin", description=__doc__.splitlines()[0])
     parser.add_argument("--repo", default=".", help="project root (default: cwd)")
@@ -955,6 +1006,24 @@ def build_parser():
     moving.add_argument("--project", default=None, help="the project's name, if the manifest has none")
     moving.set_defaults(func=cmd_migrate)
 
+    keeping = verbs.add_parser("store", help="the asset store: records in git, blobs by hash")
+    keeping.add_argument("--project", default=None, help="the project's name, if the manifest has none")
+    store_actions = keeping.add_subparsers(dest="action")
+    starting = store_actions.add_parser("init", help="make the store's root a git repository")
+    starting.set_defaults(func=cmd_store_init)
+    putting = store_actions.add_parser("put", help="store files by sha256, read-only, once")
+    putting.add_argument("files", nargs="+")
+    putting.set_defaults(func=cmd_store_put)
+    backing = store_actions.add_parser("backup", help="copy new blobs and the history to a folder")
+    backing.add_argument("target", help="the backup folder, e.g. on a second disk")
+    backing.set_defaults(func=cmd_store_backup)
+
+    checking = verbs.add_parser("verify", help="check every file a record or lock file names")
+    checking.add_argument("--lock", action="append", help="a project's lock file; repeatable")
+    checking.add_argument("--quick", action="store_true", help="presence and read-only only, no rehash")
+    checking.add_argument("--project", default=None, help="the project's name, if the manifest has none")
+    checking.set_defaults(func=cmd_verify)
+
     return parser
 
 
@@ -989,6 +1058,7 @@ def main(argv=None, stream=None):
         index.IndexingError,
         paths.PathsError,
         migrate.MigrateError,
+        store.StoreError,
     ) as exc:
         _out(stream, "klin: %s" % exc)
         return 2
