@@ -43,5 +43,9 @@ klin = "klin.cli:main"
 [tool.setuptools.packages.find]
 include = ["klin*"]
 
+# The desk's page is not Python, so discovery does not ship it on its own.
+[tool.setuptools.package-data]
+"klin.desk" = ["*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
