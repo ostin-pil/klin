@@ -18,7 +18,9 @@ Four promises, each kept here and nowhere else:
   commit has holes in it.
 - A verdict is appended, never edited. `append_verdict` is the only writer,
   and `undo` is a verdict too: it withdraws the one before it on that
-  candidate, so the history keeps both. The queue is appended the same way.
+  candidate, so the history keeps both. The queue is appended the same way,
+  and so are notes: an edit or a deletion is a new revision that names the
+  one it replaces, so what was written first is never lost.
 - `verify` fails when a file that a record or a lock file names is missing or
   no longer has its hash.
 
@@ -36,6 +38,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -49,7 +52,7 @@ VERDICTS = ("accept", "reject", "redo", "undo")
 QUEUE_MARKS = ("queued", "none", "withdrawn")
 
 #: Lists a write may only extend: what came before stays, in order.
-APPEND_ONLY = ("verdicts", "queue")
+APPEND_ONLY = ("verdicts", "queue", "notes")
 PARTIAL = ".klin-partial"
 
 #: What the store's git never tracks, when those folders sit inside the root.
@@ -285,14 +288,50 @@ class Store(object):
         if candidate not in known:
             raise StoreError("%s is not one of this asset's candidates" % candidate)
         entry = {"verdict": verdict, "candidate": candidate, "date": when or _now()}
-        if note:
-            entry["note"] = note
         record.setdefault("verdicts", []).append(entry)
+        if note and note.strip():
+            record.setdefault("notes", []).append(_note_entry(
+                text=note, candidate=candidate, verdict=len(record["verdicts"]) - 1,
+                by="desk", when=entry["date"]))
         return self.write(
             folder,
             record,
             "klin: %s %s on %s" % (verdict, candidate[:12], record.get("id", "?")),
         )
+
+    def append_note(self, folder, text=None, candidate=None, supersedes=None,
+                    delete=False, by="desk", when=None):
+        """Append a note, or a revision of one, and commit it.
+
+        A new note may name a candidate. An edit names the note it replaces
+        in `supersedes` and keeps that note's candidate and verdict; a
+        deletion is a revision with `deleted` and no text. Nothing written
+        before is changed, so the history shows every version.
+        """
+        record = self.read(folder)
+        current = dict((n["id"], n) for n in notes_now(record))
+        old = None
+        if supersedes is not None:
+            old = current.get(supersedes)
+            if old is None:
+                raise StoreError("%s is not a note on this asset now" % supersedes)
+            candidate, verdict = old.get("candidate"), old.get("verdict")
+        else:
+            if delete:
+                raise StoreError("a deletion names the note it deletes")
+            verdict = None
+            if candidate is not None:
+                known = [c.get("sha256") for c in record.get("candidates") or []]
+                if candidate not in known:
+                    raise StoreError("%s is not one of this asset's candidates" % candidate)
+        if not delete and not (text or "").strip():
+            raise StoreError("a note needs some text; to remove one, delete it")
+        entry = _note_entry(text=None if delete else text, candidate=candidate,
+                            verdict=verdict, by=by, when=when, supersedes=supersedes,
+                            deleted=delete)
+        record.setdefault("notes", []).append(entry)
+        word = "delete note" if delete else "edit note" if supersedes else "note"
+        return self.write(folder, record, "klin: %s %s on %s" % (word, entry["id"], record.get("id", "?")))
 
     def append_queue(self, folder, mark, candidate=None, by="desk", when=None):
         """Append one queue mark (D-264): `queued` or `withdrawn` on a candidate,
@@ -454,6 +493,20 @@ def check_record(record):
             problems.append("a candidate has no sha256")
         else:
             known.add(candidate["sha256"])
+    notes = record.get("notes", [])
+    if not isinstance(notes, list):
+        problems.append("'notes' is not a list")
+    else:
+        seen = set("v%d" % i for i, v in enumerate(record.get("verdicts") or [])
+                   if isinstance(v, dict) and v.get("note"))
+        for note in notes:
+            if not isinstance(note, dict) or not note.get("id"):
+                problems.append("a note has no id")
+                continue
+            if note.get("supersedes") is not None and note["supersedes"] not in seen:
+                problems.append("note %s replaces %s, which comes nowhere before it"
+                                % (note["id"], note["supersedes"]))
+            seen.add(note["id"])
     queue = record.get("queue", [])
     if not isinstance(queue, list):
         problems.append("'queue' is not a list")
@@ -480,6 +533,68 @@ def standing(record):
         else:
             stack.append(entry)
     return dict((k, v[-1]) for k, v in stacks.items() if v)
+
+
+def _note_entry(text=None, candidate=None, verdict=None, by="desk", when=None,
+                supersedes=None, deleted=False):
+    entry = {"id": secrets.token_hex(6), "at": when or _now(), "by": by}
+    if text is not None:
+        entry["text"] = text
+    if candidate is not None:
+        entry["candidate"] = candidate
+    if verdict is not None:
+        entry["verdict"] = verdict
+    if supersedes is not None:
+        entry["supersedes"] = supersedes
+    if deleted:
+        entry["deleted"] = True
+    return entry
+
+
+def notes_now(record):
+    """The notes as they read now, oldest first, each its latest revision.
+
+    A verdict written before notes had their own list carries its note in
+    the verdict; it reads here as note `v<index>`, so it can be edited the
+    same way. Each note says when it was first written (`created`), how
+    many revisions it has, and the id a further edit must name.
+    """
+    chains = {}
+    order = []
+    for i, verdict in enumerate(record.get("verdicts") or []):
+        if isinstance(verdict, dict) and verdict.get("note"):
+            root = "v%d" % i
+            chains[root] = {"id": root, "root": root, "text": verdict["note"],
+                            "candidate": verdict.get("candidate"), "verdict": i,
+                            "at": verdict.get("date"), "created": verdict.get("date"),
+                            "by": verdict.get("by", "desk"), "revisions": 1}
+            order.append(root)
+    root_of = dict((k, k) for k in chains)
+    for note in record.get("notes") or []:
+        if not isinstance(note, dict) or not note.get("id"):
+            continue
+        old = note.get("supersedes")
+        root = root_of.get(old) if old is not None else note["id"]
+        if root is None:
+            continue
+        root_of[note["id"]] = root
+        if old is None:
+            chains[root] = {"id": note["id"], "root": root, "text": note.get("text", ""),
+                            "candidate": note.get("candidate"), "verdict": note.get("verdict"),
+                            "at": note.get("at"), "created": note.get("at"),
+                            "by": note.get("by"), "revisions": 1}
+            order.append(root)
+            continue
+        chain = chains.get(root)
+        if chain is None:
+            continue
+        chain.update({"id": note["id"], "at": note.get("at"), "by": note.get("by"),
+                      "revisions": chain["revisions"] + 1})
+        if note.get("deleted"):
+            chain["deleted"] = True
+        else:
+            chain["text"] = note.get("text", "")
+    return [chains[r] for r in order if not chains[r].get("deleted")]
 
 
 def _load(path):

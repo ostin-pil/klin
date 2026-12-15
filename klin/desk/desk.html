@@ -38,6 +38,33 @@ header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 2
 .counts{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 16px;font-variant-numeric:tabular-nums}
 .counts span{display:flex;align-items:baseline;gap:5px;color:var(--desk-dim)}
 .counts b{font:400 24px/24px var(--desk-font-mono);color:var(--desk-ink)}
+.counts button{display:flex;align-items:baseline;gap:5px;background:none;border:0;padding:0;color:var(--desk-dim);text-decoration:underline;text-underline-offset:3px}
+.counts button[aria-pressed="true"]{color:var(--desk-ink)}
+.link{background:none;border:0;padding:0;color:var(--desk-accent);text-decoration:underline;font:inherit;text-align:left}
+.sec{font:600 13px/16px var(--desk-font-label);text-transform:var(--desk-label-case);letter-spacing:var(--desk-label-spacing);margin:6px 0 0;color:var(--desk-dim);display:flex;align-items:center;gap:8px}
+.sec .push{margin-left:auto}
+.small{font-size:12px;padding:2px 8px}
+.notes{display:grid;gap:6px}
+.note{background:var(--desk-sheet);border:var(--desk-rule-width) solid var(--desk-rule);padding:6px 8px;display:grid;gap:4px;font-size:14px}
+.note .meta{font-size:12px;color:var(--desk-dim);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.note .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.md{overflow-wrap:anywhere}.md>*:first-child{margin-top:0}.md>*:last-child{margin-bottom:0}
+.md p,.md ul,.md ol,.md blockquote,.md pre{margin:0 0 6px}.md ul,.md ol{padding-left:20px}
+.md code{font-family:var(--desk-font-mono);font-size:.92em}.md blockquote{border-left:3px solid var(--desk-rule);padding-left:8px;color:var(--desk-dim)}
+.md h1,.md h2,.md h3,.md h4{font:600 15px/18px var(--desk-font-head);margin:0 0 4px}
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+.qlist .quiet{display:block}
+#notebox{display:grid;gap:6px}
+#notebox .EasyMDEContainer .CodeMirror{min-height:96px;background:var(--desk-sheet);color:var(--desk-ink);border-color:var(--desk-rule);border-radius:0;font:14px/20px var(--desk-font-ui)}
+#notebox .CodeMirror-cursor{border-left-color:var(--desk-ink)}
+#notebox .editor-toolbar{background:var(--desk-panel);border-color:var(--desk-rule);border-radius:0;opacity:1;padding:2px}
+#notebox .editor-toolbar button{color:var(--desk-ink)!important;width:26px;height:26px}
+#notebox .editor-toolbar button.active,#notebox .editor-toolbar button:hover{background:var(--desk-sheet);border-color:var(--desk-rule)}
+#notebox .editor-toolbar i.separator{border-color:var(--desk-rule)}
+#notebox .editor-preview,#notebox .editor-preview-side{background:var(--desk-sheet);color:var(--desk-ink)}
+#notebox .cm-s-easymde .cm-header-1,#notebox .cm-s-easymde .cm-header-2,#notebox .cm-s-easymde .cm-header-3{font-size:16px}
+#notebox textarea{width:100%;min-height:96px;background:var(--desk-sheet);color:var(--desk-ink);border:var(--desk-rule-width) solid var(--desk-rule);padding:6px 8px;font:14px/20px var(--desk-font-ui)}
+#editing:empty{display:none}
 .tag{font:12px/18px var(--desk-font-mono);border:var(--desk-rule-width) solid var(--desk-rule);padding:0 6px;white-space:nowrap;color:var(--desk-dim)}
 aside#tree{overflow:auto;padding:10px 8px 24px;background:var(--desk-panel);border-right:var(--desk-rule-width) solid var(--desk-rule)}
 #tree input{width:100%;background:var(--desk-sheet);border:var(--desk-rule-width) solid var(--desk-rule);padding:3px 8px;margin-bottom:8px}
@@ -68,7 +95,7 @@ main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;paddin
 .card strong{font:600 15px/18px var(--desk-font-head);padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 8px;color:var(--desk-dim);font-size:13px}
 .card.hidden-cand{opacity:.55}
-.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px}
 .left{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
 #stage{flex:1;min-height:200px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .pane{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--desk-stage);border:var(--desk-rule-width) solid var(--desk-rule);touch-action:none}
@@ -97,12 +124,14 @@ dt{color:var(--desk-dim)} dd{margin:0;overflow-wrap:anywhere}
 .event img,.event .empty{width:80px;height:80px;object-fit:contain;background:var(--desk-stage)}
 .commits{margin-top:16px}
 .commits li{font:12px/18px var(--desk-font-mono);color:var(--desk-dim)}
-@media (max-width:1100px){.work{grid-template-columns:minmax(0,1fr) 240px}}
+@media (max-width:1100px){.work{grid-template-columns:minmax(0,1fr) 300px}}
 @media (max-width:820px){html,body{height:auto}body{overflow:auto}#app{display:block}aside#tree{max-height:200px}
   .work{display:flex;flex-direction:column}#stage{height:60vh;flex:none}.counts{margin-left:0}
   .event{grid-template-columns:70px minmax(0,1fr)}.event time{grid-column:1/-1}.event img,.event .empty{width:70px;height:70px}}
 @media (prefers-reduced-motion:reduce){.key:active:not(:disabled),.key[aria-pressed="true"]{transform:none}}
 </style>
+<!-- EasyMDE writes the notes: markdown, Obsidian-style. Deferred like three.js; without it a note is a plain text box. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.css">
 <link rel="stylesheet" href="/theme.css">
 </head>
 <body>
@@ -123,14 +152,16 @@ dt{color:var(--desk-dim)} dd{margin:0;overflow-wrap:anywhere}
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.js"></script>
 <script>
 const BOOT = /*BOOT*/{};
 const WORD = {accept:"Accepted", redo:"Redo", reject:"Rejected", unreviewed:"Unreviewed"};
 let ASSETS = [];
-let view = "grid", at = 0, cand = 0, note = "";
+let view = "grid", at = 0, cand = 0;
 let filter = "all", source = "", find = "", tile = 200, showHidden = false;
 let mode = "3d", compare = false, pin = 0, auto = true, busy = false;
 let historyRows = {};
+let editing = null, confirmDel = null, allNotes = false;
 const closed = {};
 
 const $ = s => document.querySelector(s);
@@ -184,6 +215,67 @@ const shown = () => ASSETS.map((a, i) => i).filter(i => {
 });
 const coverOf = a => (a.candidates || []).find(c => verdictOf(a, c)?.verdict === "accept") || candidatesOf(a)[0] || (a.candidates || [])[0];
 const markOf = s => `<span class="mark m-${s}">${WORD[s]}</span>`;
+const when = d => {                          // this machine's local time, as a clerk writes it
+  const t = new Date(d || "");
+  if (isNaN(t)) return String(d || "").replace("T", " ").slice(0, 16);
+  const p = n => String(n).padStart(2, "0");
+  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
+};
+const SPDX = /^[A-Za-z0-9.+-]+$/;
+const ext = (href, text, title) => `<a href="${esc(href)}" target="_blank" rel="noopener"${title ? ` title="${esc(title)}"` : ""}>${text}</a>`;
+
+/* the note editor lives outside the screens, so a redraw never loses what is being written */
+const NB = document.createElement("div");
+NB.id = "notebox";
+NB.innerHTML = `<div id="editing" class="quiet"></div>
+  <textarea id="notearea" aria-label="Note" placeholder="Note for the next try ( N ). Markdown: **bold**, - lists, - [ ] tasks, [links](https://...)"></textarea>
+  <div class="bar"><button class="key small" data-savenote title="Ctrl+Enter">Save note</button><button class="key small" data-cancelnote hidden>Cancel the edit</button>
+  <span class="quiet push">A, E or R also saves it with the verdict</span></div>`;
+let mde = null;
+function editor() {
+  if (mde || !window.EasyMDE || !NB.isConnected) return mde;
+  try {
+    mde = new EasyMDE({element: NB.querySelector("#notearea"), spellChecker: false, status: false, minHeight: "96px",
+      forceSync: true, autoDownloadFontAwesome: true, placeholder: NB.querySelector("#notearea").placeholder,
+      toolbar: ["bold", "italic", "heading-3", "|", "unordered-list", "ordered-list", "|", "link", "code", "|", "preview"]});
+  } catch (e) { mde = null; }
+  return mde;
+}
+const noteText = () => (mde ? mde.value() : NB.querySelector("#notearea").value) || "";
+const setNote = t => { if (mde) mde.value(t || ""); else NB.querySelector("#notearea").value = t || ""; };
+function focusNote() { if (editor()) mde.codemirror.focus(); else NB.querySelector("#notearea").focus(); }
+function mountNote() {
+  const slot = $("#noteslot");
+  if (!slot) return;
+  slot.replaceWith(NB);
+  NB.querySelector("#editing").innerHTML = editing ? `Editing the note from ${esc(when(editing.created))}.` : "";
+  NB.querySelector("[data-cancelnote]").hidden = !editing;
+  NB.querySelector("[data-savenote]").textContent = editing ? "Save the edit" : "Save note";
+  if (editor()) mde.codemirror.refresh();
+}
+function clean(html) {                      // only formatting survives: no script, no style, no handlers
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html"), root = doc.body.firstChild;
+  const ok = new Set(["P","BR","STRONG","B","EM","I","DEL","S","CODE","PRE","UL","OL","LI","BLOCKQUOTE","A","H1","H2","H3","H4","H5","H6","HR","INPUT","TABLE","THEAD","TBODY","TR","TH","TD"]);
+  [...root.querySelectorAll("*")].forEach(el => {
+    if (!el.isConnected) return;
+    if (!ok.has(el.tagName)) { el.replaceWith(doc.createTextNode(el.textContent)); return; }
+    [...el.attributes].forEach(at => {
+      const n = at.name.toLowerCase();
+      const keep = (el.tagName === "A" && n === "href" && /^(https?:|mailto:)/i.test(at.value.trim()))
+        || (el.tagName === "INPUT" && (n === "type" || n === "checked"));
+      if (!keep) el.removeAttribute(at.name);
+    });
+    if (el.tagName === "INPUT") { if (el.type !== "checkbox") el.remove(); else el.disabled = true; }
+    if (el.tagName === "A") { el.target = "_blank"; el.rel = "noopener"; }
+  });
+  return root.innerHTML;
+}
+function md(text) {
+  let html = null;
+  try { if (window.EasyMDE) html = EasyMDE.prototype.markdown.call({options: {renderingConfig: {}}}, text || ""); } catch (e) { html = null; }
+  if (!html) html = esc(text).replace(/\n/g, "<br>");
+  return clean(html);
+}
 const CODE = {accept: "[A]", redo: "[E]", reject: "[R]", unreviewed: "[ ]"};
 const codeOf = s => `<span class="code m-${s}" title="${WORD[s]}">${CODE[s]}</span>`;
 const imgOf = (p, alt, lazy) => p ? `<img ${(p.views || 1) > 1 ? 'class="strip" ' : ""}src="${blob(p.sha256, p.name)}" alt="${esc(alt || "")}"${lazy ? ' loading="lazy"' : ""}>` : `<span class="empty"></span>`;
@@ -191,7 +283,8 @@ const imgOf = (p, alt, lazy) => p ? `<img ${(p.views || 1) > 1 ? 'class="strip" 
 /* ---------- header and tree ---------- */
 function chrome() {
   const n = s => ASSETS.filter(a => stateOf(a) === s).length;
-  $("#counts").innerHTML = ["unreviewed","accept","redo","reject"].map(s => `<span><b>${n(s)}</b>${WORD[s].toLowerCase()}</span>`).join("");
+  $("#counts").innerHTML = ["unreviewed","accept","redo","reject"].map(s =>
+    `<button data-show="${s}" aria-pressed="${view === "grid" && filter === s}" title="Show the ${WORD[s].toLowerCase()} assets"><b>${n(s)}</b>${WORD[s].toLowerCase()}</button>`).join("");
   $("#where").textContent = BOOT.root || "";
   document.querySelectorAll("[data-go]").forEach(b => b.setAttribute("aria-pressed", b.dataset.go === view));
   tree();
@@ -210,13 +303,18 @@ function tree() {
   });
   const leaves = Object.keys(groups).sort().map(g => node("g:" + g, g, groups[g].length,
     `<li><button data-all aria-current="${view === "grid" && !source}"><span class="tw"></span>All<span class="n">${groups[g].length}</span></button></li>` +
-    groups[g].map(i => `<li><button data-open="${i}" aria-current="${view !== "grid" && i === at}">${codeOf(stateOf(ASSETS[i]))}${esc(ASSETS[i].name || ASSETS[i].id)}</button></li>`).join(""))).join("");
+    groups[g].map(i => `<li><button data-open="${i}" aria-current="${i === at}">${codeOf(stateOf(ASSETS[i]))}${esc(ASSETS[i].name || ASSETS[i].id)}</button></li>`).join(""))).join("");
   const sources = [...new Set(ASSETS.flatMap(a => (a.candidates || []).map(sourceOf)))].sort();
   const lib = sources.map(s => `<li><button data-source="${esc(s)}" aria-current="${view === "grid" && source === s}"><span class="tw"></span>${esc(s)}<span class="n">${ASSETS.filter(a => (a.candidates || []).some(c => sourceOf(c) === s)).length}</span></button></li>`).join("");
   const scroll = $("#tree").scrollTop;
   $("#tree").innerHTML = `<input id="find" placeholder="Find an asset  ( / )" value="${esc(find)}" aria-label="Find an asset">
     <ul>${node("projects", "Projects", "", leaves)}${node("library", "Sources", "", lib)}</ul>`;
   $("#tree").scrollTop = scroll;
+  const cur = $(`#tree [data-open="${at}"]`);
+  if (cur) {                                // scroll only when the selected asset is out of sight
+    const box = $("#tree").getBoundingClientRect(), r = cur.getBoundingClientRect();
+    if (r.top < box.top || r.bottom > box.bottom) cur.scrollIntoView({block: "nearest"});
+  }
 }
 
 /* ---------- viewers ---------- */
@@ -374,24 +472,71 @@ function assetView() {
       </div>
       <aside id="inspect">
         <div class="verdicts">${key("accept","A","Accept")}${key("redo","E","Redo")}${key("reject","R","Reject")}</div>
-        <input id="note" placeholder="Note for the next try  ( N )" aria-label="Note" value="${esc(note)}">
+        <div id="noteslot"></div>
         <div class="bar"><button class="key" data-undo>U · Undo</button>
           <button class="key" data-auto aria-pressed="${auto}">Move on after a verdict</button></div>
         ${c.stage === "found" ? `<div class="bar"><button class="key" data-queue aria-pressed="${queued}">Q · ${queued ? "Queued to cut" : "Queue to cut"}</button></div>` : ""}
         <div id="say" role="status"></div>
-        <dl>
-          <dt>Stage</dt><dd>${c.stage}${from ? ` from ${esc(nameOf(from))}` : ""}</dd>
-          <dt>Source</dt><dd>${esc(sourceOf(c))}${lic.page ? ` · <a href="${esc(lic.page)}" target="_blank" rel="noopener">its page</a>` : ""}</dd>
-          <dt>Licence</dt><dd>${esc(lic.spdx || "unknown")}${lic.author ? `, ${esc(lic.author)}` : ""}</dd>
-          <dt>Triangles</dt><dd class="num">${esc(tris)}</dd>
-          ${c.search?.clip != null ? `<dt>Search</dt><dd class="num">${esc(c.search.clip)}</dd>` : ""}
-          ${c.filter ? `<dt>Filter</dt><dd>${c.filter.pass ? "shown" : "hidden"} (${esc(c.filter.model || "")})</dd>` : ""}
-          <dt>Hash</dt><dd class="num">${esc(c.sha256.slice(0, 16))}</dd>
-          ${c.maker ? `<dt>Maker</dt><dd>${esc(c.maker.station || c.maker.adapter)}${c.maker.seed != null ? `, seed ${esc(c.maker.seed)}` : ""}</dd>` : ""}
-        </dl>
-        <p class="quiet">← → candidate · ↑ ↓ asset · V view · C compare · N note · Q queue</p>
+        ${details(a, c, from, lic, src, tris)}
+        ${notesPanel(a)}
+        ${queuesPanel()}
+        <p class="quiet">← → candidate · ↑ ↓ asset · V view · C compare · N note · Ctrl+Enter save · Esc leave · Q queue</p>
       </aside>
     </div>`;
+}
+function details(a, c, from, lic, src, tris) {
+  const files = c.stage === "cut" ? (c.files || []) : (c.source?.files || []);
+  const main = c.stage === "cut" ? files[0] : picOf(c);
+  const id = lic.spdx || "";
+  const licHref = id && SPDX.test(id) && !/^LicenseRef-/i.test(id) ? `https://spdx.org/licenses/${id}.html` : lic.page;
+  const site = (lic.author || "").match(/\(([a-z0-9.-]+\.[a-z]{2,})\)/i);
+  const author = lic.author ? (site ? ext(`https://${site[1]}`, esc(lic.author)) : esc(lic.author)) : "";
+  const model = c.filter?.model || "";
+  const fileList = files.slice(0, 6).map(f => ext(blob(f.sha256, f.name), esc(f.name.split("/").pop()), f.name)).join(", ")
+    + (files.length > 6 ? `, and ${files.length - 6} more` : "");
+  return `<dl>
+    <dt>Stage</dt><dd>${main ? ext(blob(c.sha256, main.name), esc(c.stage), "Open the file this candidate is named by") : esc(c.stage)}${from ? ` from <button class="link" data-goto="${from.sha256}">${esc(nameOf(from))}</button>` : ""}</dd>
+    <dt>Source</dt><dd><button class="link" data-source="${esc(sourceOf(c))}" title="Every asset with a ${esc(sourceOf(c))} candidate">${esc(sourceOf(c))}</button>${lic.page ? ` · ${ext(lic.page, "its page")}` : ""}</dd>
+    <dt>Licence</dt><dd>${id ? (licHref ? ext(licHref, esc(id), lic.evidence) : esc(id)) : "unknown"}${author ? `, ${author}` : ""}</dd>
+    <dt>Triangles</dt><dd class="num">${esc(tris)}</dd>
+    ${c.search?.clip != null ? `<dt>Search</dt><dd class="num">${esc(c.search.clip)}</dd>` : ""}
+    ${c.filter ? `<dt>Filter</dt><dd>${c.filter.pass ? "shown" : "hidden"}${model ? ` by ${/^[\w.-]+\/[\w.-]+$/.test(model) ? ext(`https://huggingface.co/${model}`, esc(model)) : esc(model)}` : ""}</dd>` : ""}
+    <dt>Hash</dt><dd class="num">${main ? ext(blob(c.sha256, main.name), esc(c.sha256.slice(0, 16)), c.sha256) : esc(c.sha256.slice(0, 16))}</dd>
+    ${files.length ? `<dt>Files</dt><dd>${fileList}</dd>` : ""}
+    ${c.maker ? `<dt>Maker</dt><dd>${esc(c.maker.station || c.maker.adapter)}${c.maker.seed != null ? `, seed ${esc(c.maker.seed)}` : ""}</dd>` : ""}
+  </dl>`;
+}
+function noteCard(a, n) {
+  const byHash = {};
+  (a.candidates || []).forEach(c => byHash[c.sha256] = c);
+  const c = byHash[n.candidate], v = n.verdict != null ? (a.verdicts || [])[n.verdict] : null;
+  const acts = confirmDel === n.id
+    ? `<span>Delete this note? The history keeps it.</span><button class="key small" data-delnote="${n.id}">Yes, delete</button><button class="key small" data-nodel>No</button>`
+    : `<button class="key small" data-editnote="${n.id}">Edit</button><button class="key small" data-askdel="${n.id}">Delete</button>`;
+  return `<div class="note"><div class="meta"><span class="num">${esc(when(n.at))}</span>${n.revisions > 1 ? "<span>edited</span>" : ""}
+      ${c ? `<button class="link" data-goto="${c.sha256}">${esc(nameOf(c))}</button>` : ""}${v ? `<span class="mark m-${v.verdict}">${WORD[v.verdict] || v.verdict}</span>` : ""}</div>
+    <div class="md">${md(n.text)}</div><div class="acts">${acts}</div></div>`;
+}
+function notesPanel(a) {
+  const all = (a.notes_now || []).slice().sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const shownNotes = allNotes ? all : all.slice(0, 5);
+  return `<div class="sec">Notes on this asset (${all.length})${all.length > 5 ? `<button class="link push" data-allnotes>${allNotes ? "Show the recent 5" : `View all ${all.length}`}</button>` : ""}</div>
+    <div class="notes">${shownNotes.map(n => noteCard(a, n)).join("") || `<p class="quiet">No notes yet.</p>`}</div>`;
+}
+function queuesPanel() {
+  const redo = [], cut = [];
+  ASSETS.forEach((a, i) => {
+    Object.values(standing(a)).filter(v => v.verdict === "redo").forEach(v => {
+      const n = (a.notes_now || []).filter(x => x.verdict === v.i).pop();
+      redo.push({i, a, n});
+    });
+    if (queueOf(a).queued.size) cut.push({i, a, k: queueOf(a).queued.size});
+  });
+  const excerpt = n => n ? esc(n.text.replace(/[#*_`>\[\]]/g, "").slice(0, 90)) + (n.text.length > 90 ? "…" : "") : "No note";
+  return `<div class="sec">Redo queue (${redo.length})</div>
+    <ul class="qlist">${redo.map(r => `<li><button class="link" data-open="${r.i}">${esc(r.a.name || r.a.id)}</button><span class="quiet">${excerpt(r.n)}</span></li>`).join("") || `<li class="quiet">Nothing waits on a redo.</li>`}</ul>
+    <div class="sec">Queued to cut (${cut.length})</div>
+    <ul class="qlist">${cut.map(r => `<li><button class="link" data-open="${r.i}">${esc(r.a.name || r.a.id)}</button><span class="quiet">${r.k} candidate${r.k === 1 ? "" : "s"}; the line cuts them on its next run</span></li>`).join("") || `<li class="quiet">Nothing is queued.</li>`}</ul>`;
 }
 function historyView() {
   const a = ASSETS[at];
@@ -399,16 +544,21 @@ function historyView() {
   const byHash = {};
   (a.candidates || []).forEach(c => byHash[c.sha256] = c);
   const img = c => { const p = c && picOf(c); return p ? `<img src="${blob(p.sha256, p.name)}" alt="">` : `<span class="empty"></span>`; };
-  const row = (when, c, what, text) => `<div class="event"><time class="num quiet">${esc(when)}</time>${img(c)}<div><strong>${what}</strong><div class="quiet">${text}</div></div></div>`;
+  const row = (stamp, c, what, text) => `<div class="event"><time class="num quiet">${esc(when(stamp))}</time>${img(c)}<div><strong>${what}</strong><div class="quiet">${text}</div></div></div>`;
   const events = [];
   (a.verdicts || []).forEach(v => {
     const c = byHash[v.candidate];
-    events.push([v.date, row(v.date, c, v.verdict === "undo" ? `Undo on ${esc(nameOf(c || {sha256: v.candidate}))}` : `${WORD[v.verdict]}: ${esc(nameOf(c || {sha256: v.candidate}))}`, esc(v.note || "No note"))]);
+    events.push([v.date, row(v.date, c, v.verdict === "undo" ? `Undo on ${esc(nameOf(c || {sha256: v.candidate}))}` : `${WORD[v.verdict]}: ${esc(nameOf(c || {sha256: v.candidate}))}`, v.note ? `<div class="md">${md(v.note)}</div>` : "")]);
   });
   (a.queue || []).forEach(e => {
     const c = byHash[e.candidate];
     const what = e.mark === "none" ? "None of these" : e.mark === "queued" ? `Queued to cut: ${esc(nameOf(c || {key: e.key, sha256: e.candidate || ""}))}` : "Withdrawn from the queue";
     events.push([e.at, row(e.at, c, what, `by ${esc(e.by || "the line")}`)]);
+  });
+  (a.notes || []).forEach(n => {
+    const c = byHash[n.candidate];
+    const what = n.deleted ? "Note deleted" : n.supersedes ? "Note edited" : "Note";
+    events.push([n.at, row(n.at, c, what, n.deleted ? "" : `<div class="md">${md(n.text)}</div>`)]);
   });
   if (a.imported) {
     const cuts = (a.candidates || []).filter(c => c.stage === "cut").length;
@@ -422,7 +572,7 @@ function historyView() {
 function draw() {
   chrome();
   $("#main").innerHTML = view === "grid" ? gridView() : view === "asset" ? assetView() : historyView();
-  if (view === "asset") stage();
+  if (view === "asset") { stage(); mountNote(); }
   if (view === "history" && ASSETS[at] && !historyRows[ASSETS[at].folder]) loadHistory(ASSETS[at].folder);
 }
 function stage() {
@@ -467,7 +617,8 @@ async function post(path, body) {
 
 /* ---------- actions ---------- */
 function open(i) {
-  at = i; cand = 0; pin = 0; compare = false; note = ""; resetFlat();
+  if (at !== i) { setNote(""); editing = null; confirmDel = null; allNotes = false; }
+  at = i; cand = 0; pin = 0; compare = false; resetFlat();
   if (view === "grid") view = "asset";
   const first = candidatesOf(ASSETS[i])[0];
   mode = first && meshOf(first) ? "3d" : "quarter";
@@ -488,10 +639,11 @@ function step(d) {
 async function judge(what) {
   const a = ASSETS[at], c = candidatesOf(a)[cand];
   if (!c) return;
+  if (editing) { say("Save or cancel the note you are editing first.", true); return; }
   const before = shown();
-  const data = await post("/api/verdict", {folder: a.folder, candidate: c.sha256, verdict: what, note});
+  const data = await post("/api/verdict", {folder: a.folder, candidate: c.sha256, verdict: what, note: noteText()});
   if (!data) return;
-  note = "";
+  setNote("");
   const rest = before.slice(before.indexOf(at) + 1);
   if (auto && what !== "redo" && rest.length) open(rest[0]); else { draw(); say(`${WORD[what]}, recorded in the store.`); }
 }
@@ -503,7 +655,7 @@ async function undo() {
   if (!data) return;
   if (view === "grid") view = "asset";
   const i = candidatesOf(data).findIndex(c => c.sha256 === now.candidate);
-  cand = Math.max(0, i); note = now.note || ""; draw(); say("Undone. The store keeps both entries.");
+  cand = Math.max(0, i); draw(); say("Undone. The store keeps both entries, and the note stays.");
 }
 async function queue() {
   const a = ASSETS[at], c = candidatesOf(a)[cand];
@@ -517,6 +669,33 @@ async function none() {
   const mark = queueOf(a).none ? "withdrawn" : "none";
   if (await post("/api/queue", {folder: a.folder, mark})) { draw(); say(mark === "none" ? "None of these: it goes to a script or a generator." : "None of these withdrawn."); }
 }
+async function saveNote() {
+  const a = ASSETS[at], c = candidatesOf(a)[cand], text = noteText();
+  if (!text.trim()) { say(editing ? "An edit needs some text; to remove the note, delete it." : "Write the note first.", true); return; }
+  const body = editing ? {folder: a.folder, supersedes: editing.id, text} : {folder: a.folder, candidate: c?.sha256, text};
+  const data = await post("/api/note", body);
+  if (!data) return;
+  const was = editing; editing = null; setNote(""); draw(); say(was ? "Edit saved. The history keeps the earlier text." : "Note saved.");
+}
+function editNote(id) {
+  const n = (ASSETS[at].notes_now || []).find(x => x.id === id);
+  if (!n) return;
+  editing = {id: n.id, created: n.created}; confirmDel = null;
+  setNote(n.text); draw(); focusNote();
+}
+async function deleteNote(id) {
+  const data = await post("/api/note", {folder: ASSETS[at].folder, supersedes: id, delete: true});
+  confirmDel = null;
+  if (!data) return;
+  if (editing && editing.id === id) { editing = null; setNote(""); }
+  draw(); say("Note deleted. The history keeps it.");
+}
+function gotoCandidate(sha) {
+  let i = candidatesOf(ASSETS[at]).findIndex(c => c.sha256 === sha);
+  if (i < 0) { showHidden = true; i = candidatesOf(ASSETS[at]).findIndex(c => c.sha256 === sha); }
+  if (view !== "asset") view = "asset";
+  if (i >= 0) pick(i); else draw();
+}
 function toggleCompare() {
   const n = candidatesOf(ASSETS[at]).length;
   compare = !compare; pin = cand;
@@ -529,6 +708,15 @@ document.addEventListener("click", e => {
   if (!t) return;
   const d = t.dataset;
   if (d.go) { view = d.go; draw(); }
+  else if (d.show) { filter = d.show; source = ""; view = "grid"; draw(); }
+  else if (d.goto) gotoCandidate(d.goto);
+  else if ("savenote" in d) saveNote();
+  else if ("cancelnote" in d) { editing = null; setNote(""); draw(); }
+  else if (d.editnote) editNote(d.editnote);
+  else if (d.askdel) { confirmDel = d.askdel; draw(); }
+  else if ("nodel" in d) { confirmDel = null; draw(); }
+  else if (d.delnote) deleteNote(d.delnote);
+  else if ("allnotes" in d) { allNotes = !allNotes; draw(); }
   else if (d.fold) { closed[d.fold] = !closed[d.fold]; tree(); }
   else if (d.source !== undefined) { source = d.source; filter = "all"; view = "grid"; draw(); }
   else if ("all" in d) { source = ""; view = "grid"; draw(); }
@@ -546,8 +734,7 @@ document.addEventListener("click", e => {
   else if ("compare" in d) toggleCompare();
 });
 document.addEventListener("input", e => {
-  if (e.target.id === "note") note = e.target.value;
-  else if (e.target.id === "tile") { tile = +e.target.value; $("#grid").style.setProperty("--tile", tile + "px"); }
+  if (e.target.id === "tile") { tile = +e.target.value; $("#grid").style.setProperty("--tile", tile + "px"); }
   else if (e.target.id === "find") {
     find = e.target.value;
     if (view === "grid") draw(); else tree();
@@ -555,8 +742,14 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.altKey) return;
+  if (e.target.closest && e.target.closest("#notebox")) {          // writing a note: the desk's keys rest
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); saveNote(); }
+    else if (e.key === "Escape") e.target.blur();
+    return;
+  }
   if (e.target.tagName === "INPUT" && e.target.type !== "range") { if (e.key === "Escape" || e.key === "Enter") e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey) return;
   if (!ASSETS.length) return;
   const k = e.key.toLowerCase(), n = candidatesOf(ASSETS[at]).length || 1;
   if (k === "/") { e.preventDefault(); $("#find").focus(); }
@@ -575,10 +768,10 @@ document.addEventListener("keydown", e => {
   else if (k === "q") queue();
   else if (k === "c") toggleCompare();
   else if (k === "v") { const m = ["3d","quarter","front","back"]; mode = m[(m.indexOf(mode) + 1) % m.length]; resetFlat(); draw(); }
-  else if (k === "n") { e.preventDefault(); $("#note")?.focus(); }
+  else if (k === "n") { e.preventDefault(); focusNote(); }
 });
 new ResizeObserver(() => viewers?.forEach(v => v.el.isConnected && v.fit())).observe($("#main"));
-window.addEventListener("load", () => { if (view === "asset") draw(); });   // three.js has arrived
+window.addEventListener("load", () => { if (view === "asset") draw(); });   // three.js and the editor have arrived
 load().then(draw).catch(() => { $("#main").innerHTML = "<p>The store could not be read.</p>"; });
 </script>
 </body>
