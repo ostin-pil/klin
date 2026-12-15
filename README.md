@@ -791,6 +791,11 @@ klin store backup E:\AssetsBackup   # new blobs, then the history, to a second d
   names one candidate's sha256, and `undo` withdraws the one before it on that
   candidate. A write that changes or drops an earlier verdict is refused. The
   queue (`queued`, `none`, `withdrawn`) is appended the same way.
+- **Notes are revised by appending.** A note has an id and may name a
+  candidate and a verdict. An edit is a new entry that names the note it
+  replaces, and a deletion is one with `deleted`, so every version stays in
+  the history. `notes_now()` gives each note as it reads now. A verdict's
+  note from before notes had their own list reads as note `v<index>`.
 - **`klin store backup` never deletes.** It copies the blobs the target lacks,
   each checked by hash, and pushes the store's branches to `store.git` there.
 
@@ -807,7 +812,16 @@ klin desk --project overdude --theme C:\path\to\theme.css --port 8765
 
 - **Every verdict and queue mark goes through the store,** so it is appended
   and committed. The page cannot edit history.
-- **Keys:** A accept, E redo, R reject, U undo, N note, Q queue a found
+- **Notes are markdown,** written in EasyMDE (jsDelivr, like three.js; a plain
+  box without it). Each asset shows its five latest notes, with *View all*,
+  and each note can be edited or deleted. The inspector also lists the redo
+  queue and what is queued to cut, across the store.
+- **What can be followed is a link:** the header's counts filter the grid,
+  a cut's stage and hash open its file, *from* selects the candidate it was
+  cut from, the source filters the grid, the licence opens its SPDX page,
+  and each file opens by hash.
+- **Keys:** A accept, E redo, R reject, U undo, N note, Ctrl+Enter save
+  the note, Esc leave it, Q queue a found
   candidate to be cut, C compare two, V the next view, arrows to move, G the
   grid, H the history. A candidate the search's filter hid stays behind
   *Show hidden*.

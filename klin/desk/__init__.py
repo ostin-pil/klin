@@ -72,9 +72,14 @@ class Desk(object):
             if isinstance(record, store_mod.StoreError):
                 out.append({"folder": folder, "error": str(record)})
                 continue
-            out.append(dict(record, folder=folder))
+            out.append(dict(record, folder=folder, notes_now=store_mod.notes_now(record)))
         out.sort(key=lambda r: r["folder"])
         return out
+
+    def shaped(self, folder):
+        """One record as the page reads it: its folder and its notes as they are now."""
+        record = self.st.read(folder)
+        return dict(record, folder=folder, notes_now=store_mod.notes_now(record))
 
     def history(self, folder):
         """The record's commits, newest first: hash, date, subject."""
@@ -163,12 +168,14 @@ def make_handler(desk):
                 if url.path == "/api/verdict":
                     desk.st.append_verdict(folder, body.get("candidate"), body.get("verdict"),
                                            note=(body.get("note") or "").strip() or None)
+                elif url.path == "/api/note":
+                    desk.st.append_note(folder, text=body.get("text"), candidate=body.get("candidate"),
+                                        supersedes=body.get("supersedes"), delete=bool(body.get("delete")))
                 elif url.path == "/api/queue":
                     desk.st.append_queue(folder, body.get("mark"), candidate=body.get("candidate"))
                 else:
                     return self._send(404, {"error": "no such action"})
-                record = desk.st.read(folder)
-                return self._send(200, dict(record, folder=folder))
+                return self._send(200, desk.shaped(folder))
             except store_mod.StoreError as exc:
                 return self._send(400, {"error": str(exc)})
 

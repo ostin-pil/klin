@@ -108,7 +108,7 @@ def test_verdicts_are_appended_and_never_edited(st, machine):
     st.append_verdict(folder, sha, "accept")
     rec = st.read(folder)
     assert [v["verdict"] for v in rec["verdicts"]] == ["redo", "accept"]
-    assert rec["verdicts"][0]["note"] == "too shiny"
+    assert store.notes_now(rec)[0]["text"] == "too shiny" and store.notes_now(rec)[0]["verdict"] == 0
     assert _log(st)[0].startswith("klin: accept ")
     rec["verdicts"][0]["verdict"] = "accept"
     with pytest.raises(store.StoreError, match="only ever appended"):

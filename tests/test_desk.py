@@ -114,7 +114,7 @@ def test_a_verdict_is_appended_and_committed(served):
                            {"X-Klin-Token": d.token})
     assert status == 200
     rec = json.loads(body)
-    assert rec["verdicts"][-1]["verdict"] == "accept" and rec["verdicts"][-1]["note"] == "good"
+    assert rec["verdicts"][-1]["verdict"] == "accept" and rec["notes_now"][-1]["text"] == "good"
     assert d.st.uncommitted() == []
     status, _, body = _req(port, "GET", "/api/history?folder=" + folder)
     subjects = [r["subject"] for r in json.loads(body)]
@@ -175,3 +175,52 @@ def test_the_store_refuses_a_rewritten_queue(stocked):
 
 def test_the_page_ships_with_the_package():
     assert os.path.isfile(desk.PAGE)
+
+
+def test_a_verdicts_note_is_its_own_note_and_edits_append(served):
+    d, port, _, glb = served
+    folder = "projects/fixture/assets/props/armchair"
+    tok = {"X-Klin-Token": d.token}
+    _, _, body = _req(port, "POST", "/api/verdict", {"folder": folder, "candidate": glb, "verdict": "redo", "note": "too **shiny**"}, tok)
+    rec = json.loads(body)
+    assert "note" not in rec["verdicts"][0]
+    [n] = rec["notes_now"]
+    assert n["text"] == "too **shiny**" and n["verdict"] == 0 and n["candidate"] == glb
+    _, _, body = _req(port, "POST", "/api/note", {"folder": folder, "supersedes": n["id"], "text": "too shiny, and grey"}, tok)
+    rec = json.loads(body)
+    [m] = rec["notes_now"]
+    assert m["text"] == "too shiny, and grey" and m["revisions"] == 2 and m["verdict"] == 0
+    assert [x.get("text") for x in rec["notes"]] == ["too **shiny**", "too shiny, and grey"]
+    status, _, body = _req(port, "POST", "/api/note", {"folder": folder, "supersedes": m["id"], "delete": True}, tok)
+    rec = json.loads(body)
+    assert status == 200 and rec["notes_now"] == [] and len(rec["notes"]) == 3
+    assert _req(port, "POST", "/api/note", {"folder": folder, "supersedes": m["id"], "text": "again"}, tok)[0] == 400
+
+
+def test_a_standalone_note_and_an_old_verdict_note_can_both_be_edited(stocked):
+    st, pic, glb = stocked
+    folder = "projects/fixture/assets/props/armchair"
+    rec = st.read(folder)
+    rec["verdicts"] = [{"verdict": "reject", "candidate": glb, "date": "2026-12-15T10:00:00+00:00", "note": "not a chair"}]
+    st.write(folder, rec)
+    st.append_note(folder, text="look at the second one", candidate=pic)
+    now = store.notes_now(st.read(folder))
+    assert [n["id"] for n in now][0] == "v0" and now[1]["candidate"] == pic
+    st.append_note(folder, text="not a chair, a stool", supersedes="v0")
+    now = store.notes_now(st.read(folder))
+    assert now[0]["text"] == "not a chair, a stool" and now[0]["root"] == "v0"
+    with pytest.raises(store.StoreError, match="needs some text"):
+        st.append_note(folder, text="  ", candidate=pic)
+    with pytest.raises(store.StoreError, match="names the note"):
+        st.append_note(folder, delete=True)
+    rec = st.read(folder)
+    rec["notes"] = rec["notes"][:1]
+    with pytest.raises(store.StoreError, match="notes"):
+        st.write(folder, rec)
+
+
+def test_the_page_carries_the_notes_editor_and_its_sanitiser(served):
+    _, port, _, _ = served
+    _, _, body = _req(port, "GET", "/")
+    for needle in (b"easymde", b"function clean(", b"notesPanel", b"queuesPanel", b'data-show='):
+        assert needle in body
